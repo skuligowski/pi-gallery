@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Same gates as the Claude Code hooks: everything goes through scripts/check.sh.
+  # Make this job a required status check on main (Settings → Branches).
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install OpenSpec
+        run: npm install -g @fission-ai/openspec@1.16.0
+
+      # Add stack setup (toolchain, dependency install, caching) here once ADR-0001 is accepted.
+
+      - name: Lint
+        run: scripts/check.sh lint
+      - name: Typecheck
+        run: scripts/check.sh typecheck
+      - name: Test
+        run: scripts/check.sh test
+      - name: Validate specs
+        run: scripts/check.sh spec

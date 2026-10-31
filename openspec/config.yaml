@@ -1,0 +1,45 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+context: |
+  One person directs; agents implement. The user approves every proposal before
+  implementation and every PR before merge. CLAUDE.md holds the Definition of Done
+  and FORBIDDEN ACTIONS; every change must respect them.
+  Each change fits in one day of work. Larger work is split into several changes.
+
+# Per-artifact rules (optional)
+rules:
+  proposal:
+    - Tag the change as core (domain logic) or non-core (scaffolding, config, plumbing)
+    - "Task: one clear statement, explicit scope in and scope out, list of expected files"
+    - "Validation: which tests must pass and which gates apply"
+    - "Submit: branch change/<name>, Conventional Commits, one PR"
+    - "Forbidden: paths, dependencies, schema and security constraints for this change"
+    - "New dependencies: list each with justification, or state none"
+    - If the change cannot be done in one day, propose a split instead
+  specs:
+    - Cover the happy path, edge cases and failure modes with WHEN/THEN scenarios
+    - Every scenario must be testable; name the test level (unit, integration, e2e)
+    - Every user-facing scenario needs an e2e test
+  design:
+    - Name rejected alternatives and why
+    - Reference the ADRs the design relies on; note if a new ADR is needed
+  tasks:
+    - Start with writing failing tests from the scenarios (tester), then implementation
+    - Each task is small enough to finish and verify in under two hours
+    - End with running scripts/check.sh all, reviews, and opening the PR with evidence per scenario
+
+# Per-operation guidance (optional)
+operations:
+  apply:
+    guidance:
+      - Work on branch change/<name>, never on main
+      - Never edit, skip or weaken tests to make them pass; escalate instead
+      - Stop and escalate before touching files, dependencies or schema outside the proposal's scope
+  archive:
+    guidance:
+      - Archive only after the PR is merged
+      - Confirm openspec/specs reflects what was actually merged

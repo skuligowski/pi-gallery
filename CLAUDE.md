@@ -1,0 +1,74 @@
+# pi-gallery
+
+One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
+Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
+
+**Status:** Phase 0 (setup). No stack chosen yet; it is decided in ADR-0001 during Phase 1.
+
+## Commands
+
+All gates go through one script. Hooks, CI and you run the same thing.
+
+| Purpose              | Command                       |
+| -------------------- | ----------------------------- |
+| Lint                 | `scripts/check.sh lint`       |
+| Typecheck            | `scripts/check.sh typecheck`  |
+| Tests                | `scripts/check.sh test`       |
+| Validate specs       | `scripts/check.sh spec`       |
+| Lint + typecheck     | `scripts/check.sh fast`       |
+| Everything (CI gate) | `scripts/check.sh all`        |
+| Build / run          | _TBD with the stack (ADR-0001)_ |
+
+Until the walking skeleton lands, lint/typecheck/test are stubs that print "not configured" and pass.
+Wiring them to real tools is part of the walking-skeleton change.
+
+Hooks (`.claude/settings.json`): after every edit `check.sh fast` runs; on stop `check.sh all` runs and blocks
+finishing while red.
+
+## How work flows
+
+1. `/opsx:propose <name>` (architect) → user approves the proposal.
+2. tester agent writes failing tests from the WHEN/THEN scenarios → user skims them (core changes).
+3. `/opsx:apply` (implementer) on branch `change/<name>`.
+4. `/opsx:verify`, `/code-review`, `/security-review`, reviewer agent → fix → open PR with evidence per scenario.
+5. User merges → `/opsx:archive`.
+
+Agents: `architect` (plans, no code) · `tester` (tests only) · `implementer` (code within scope) · `reviewer` (read-only).
+No parallel agents until the loop is stable (around Sprint 3).
+
+## Conventions
+
+- Branch per change: `change/<name>`, where `<name>` matches `openspec/changes/<name>/`.
+- Conventional Commits: `feat(scope): …`, `fix(scope): …`, `test(scope): …`, `chore: …`, `docs: …`.
+- One change = one PR = ≤1 day of work. Bigger work is split before it starts.
+- Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
+- Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
+- Language-specific conventions: _TBD with the stack._
+
+## Definition of Done
+
+A change is done only when all of these hold:
+
+- [ ] `scripts/check.sh all` passes locally **and** CI is green on the PR
+- [ ] Every WHEN/THEN scenario has a test that asserts it; every user-facing scenario has an e2e test
+- [ ] Every task in `tasks.md` is checked off
+- [ ] Diff stays within the proposal's scope
+- [ ] No new dependencies unless approved in the proposal
+- [ ] An ADR exists if the architecture changed
+- [ ] PR contains evidence per scenario (test name + output/screenshot)
+- [ ] After merge: change archived with `/opsx:archive`, so `openspec/specs/` matches reality
+
+## FORBIDDEN ACTIONS
+
+Never do these. If a task seems to require one, **stop and ask the user**.
+
+- Never push to `main`, force-push, or merge PRs. All work goes through a PR the user accepts.
+- Never skip, weaken, delete or `.only` tests, and never bypass hooks (`--no-verify`) to get green.
+- Never edit an accepted ADR in `docs/adr/`. New ADRs are drafted as `Status: Proposed` only.
+- Never read, write or commit secrets (`.env*`, `secrets/`, keys, tokens).
+- Never change infrastructure, CI (`.github/`), gates (`scripts/check.sh`, `.claude/settings.json`, `.claude/hooks/`) or this file without the user asking.
+- Never add, remove or upgrade dependencies without approval in the proposal.
+- Never change a data schema or public contract without an approved proposal that says so.
+- Never implement without an approved OpenSpec change, and never work outside its scope.
+- Never claim something passed without running it. Hooks and CI are the evidence, not your word.
+- Never edit `docs/vision.md`; it belongs to the user.
