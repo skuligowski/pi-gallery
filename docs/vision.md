@@ -20,6 +20,7 @@ These terms are used with exactly this meaning in the vision, specs, tests and c
 - **Library:** all drives together, as browsed in the app (`/library/…`).
 - **Directory:** a directory on a drive, mirrored exactly in the library. A directory view is read live from disk and combined with the index.
 - **`{dirId}`:** the opaque id of a directory, used in links. Same directory in the same place → same id.
+- **Sample library:** the small set of drives with sample media files kept in the repository, used by development mode and tests.
 - **Media file:** a photo or video file on a drive. It is either **supported** (shown in the browser as is) or **unsupported** (listed, but not shown). See [Supported media](#supported-media).
 - **Non-media file:** any other file (e.g. `.AAE`, `.DS_Store`). Hidden.
 - **Thumbnail:** the small square image of a media file, shown in the grid.
@@ -111,6 +112,7 @@ Supported means a browser can show it as is, without conversion on the Pi.
 - **Upgrades:** upgrading means pulling a new image version and restarting; no manual steps. App data is kept, saved links keep working, and if a new version needs thumbnails, preview images or metadata regenerated, it does that in the background while the gallery stays usable.
 - **Hosting:** the app runs behind a reverse proxy that terminates HTTPS (nginx, Caddy, Traefik, …). The image serves plain HTTP and knows nothing about SSL or certificates. It must work correctly behind the proxy, e.g. use the forwarded client address when limiting login attempts.
 - **Scale:** built for tens of thousands of media files on a home drive, and a handful of concurrent users at most.
+- **Development:** the app runs locally on a MacBook in a development mode, without building a Docker image or deploying to the Pi. The repository contains a small **sample library**: one or more drives with a few nested directories and a handful of media files. Development mode and the e2e tests use it as their drives. It covers the cases this vision describes (supported and unsupported media, non-media files, a rotated photo, nested directories, names with non-English characters) and is made only of files that are safe to commit: no personal photos, no GPS locations.
 - **Stack:** the UI is a React web app used in mobile browsers. The backend technology is open and is decided in ADR-0001.
 
 ## Success criteria
@@ -150,7 +152,6 @@ To be decided in the change that needs them:
 - **Sessions:** how long they last, logout, and what happens to sessions when a password changes. (login change)
 - **Starting indexing twice:** what happens when an indexing run is started while one is already running. (indexer change)
 - **Operations:** logs, a health check for docker-compose. (walking skeleton)
-- **Test media:** the sample media files that e2e tests run against. (walking skeleton)
 
 ## Notes for the architecture step
 
