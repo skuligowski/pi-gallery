@@ -6,21 +6,21 @@
 
 ## Context
 
-The backend (Python, FastAPI) and the UI (React, TypeScript) are separate projects ([ADR-0001](0001-backend-stack.md)). CLAUDE.md forbids changing a public contract without an approved proposal, so every contract change must be visible and reviewable in a PR. The user wants the UI to be rewritable later from the contract alone. The UI needs types that match what the backend actually returns.
+The backend (Python, FastAPI) and the UI (React, TypeScript) are separate projects ([ADR-0001](0001-backend-stack.md)). CLAUDE.md forbids changing a public contract without an approved proposal, so every change to the contract must be visible in a PR, where it can be reviewed. The user wants to be able to rewrite the UI later using only the contract. The UI needs types that match what the backend really returns.
 
 ## Decision
 
-Pydantic models and FastAPI routes are the source of the contract. FastAPI generates `openapi.json`, which is committed at the repository root. The UI's TypeScript types are generated from it with openapi-typescript and committed as well. `scripts/check.sh` regenerates both and fails if the committed `openapi.json` or the generated TypeScript types differ from what the code produces.
+The Python code is the source of the contract: Pydantic models and FastAPI routes. FastAPI generates `openapi.json` from them, and the file is committed at the root of the repository. The UI's TypeScript types are generated from it with openapi-typescript and committed too. `scripts/check.sh` generates both files again and fails if the committed `openapi.json` or the committed TypeScript types differ from what the code produces.
 
-Every type that crosses the API is a named Pydantic model or Enum, never an anonymous `dict`, `Literal` or nested inline structure. FastAPI then defines it once under `components/schemas` and refers to it everywhere else, and the UI gets one named TypeScript type for it. The reviewer agent checks this.
+Every type used in the API is a named Pydantic model or Enum, never an unnamed `dict`, `Literal` or nested structure written in place. FastAPI then defines it once under `components/schemas` and points to that definition everywhere else, and the UI gets one named TypeScript type for it. The reviewer agent checks this.
 
 ## Alternatives considered
 
-- **Spec-first:** a hand-written `openapi.yaml` with Pydantic models generated from it. Rejected because generated Pydantic models are clunkier than hand-written ones, the routes still have to be checked against the spec separately, and every change takes more steps (edit spec, regenerate, adapt routes).
+- **Spec-first:** write `openapi.yaml` by hand and generate the Pydantic models from it. Rejected because generated Pydantic models are harder to work with than hand-written ones, the routes would still need a separate check against the spec, and every change would take more steps (edit the spec, generate the models, adapt the routes).
 
 ## Consequences
 
-- Any change to request/response shapes shows up as a diff of `openapi.json` in the PR, where the reviewer and the user can see it and match it against the approved proposal.
-- The UI cannot drift from the backend: stale types fail the gate.
-- Adding the drift check means changing `scripts/check.sh` and CI, which the walking skeleton does at the user's request; which gate hosts it is decided there.
-- Generation must be deterministic (stable ordering) so the check does not flap.
+- Every change to the shape of requests or responses shows up as a change to `openapi.json` in the PR. The reviewer and the user can see it there and compare it with the approved proposal.
+- The UI can't get out of step with the backend: out-of-date types fail the gate.
+- Adding this check means changing `scripts/check.sh` and CI. The walking skeleton does that at the user's request and decides which gate runs it.
+- Generating the files must always give the same output for the same code (stable ordering), so the check doesn't fail at random.
