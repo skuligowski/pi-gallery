@@ -12,6 +12,8 @@ The backend (Python, FastAPI) and the UI (React, TypeScript) are separate projec
 
 Pydantic models and FastAPI routes are the source of the contract. FastAPI generates `openapi.json`, which is committed at the repository root. The UI's TypeScript types are generated from it with openapi-typescript and committed as well. `scripts/check.sh` regenerates both and fails if the committed `openapi.json` or the generated TypeScript types differ from what the code produces.
 
+Every type that crosses the API is a named Pydantic model or Enum, never an anonymous `dict`, `Literal` or nested inline structure. FastAPI then defines it once under `components/schemas` and refers to it everywhere else, and the UI gets one named TypeScript type for it. The reviewer agent checks this.
+
 ## Alternatives considered
 
 - **Spec-first:** a hand-written `openapi.yaml` with Pydantic models generated from it. Rejected because generated Pydantic models are clunkier than hand-written ones, the routes still have to be checked against the spec separately, and every change takes more steps (edit spec, regenerate, adapt routes).

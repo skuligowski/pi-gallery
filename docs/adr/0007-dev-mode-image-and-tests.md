@@ -10,10 +10,10 @@ The vision asks for a development mode on a MacBook without building an image or
 
 ## Decision
 
-- **Layout:** `backend/` (uv project with `app`, `library`, `queue`, `indexer`, `launcher`), `frontend/` (Vite), `openapi.json`, `sample-library/`, `scripts/check.sh`, `scripts/dev.sh`, `Dockerfile`, `docker-compose.example.yml`.
+- **Layout:** `backend/` (uv project with `app`, `library`, `index`, `queue`, `db`, `indexer`, `launcher`), `frontend/` (Vite), `openapi.json`, `sample-library/`, `scripts/check.sh`, `scripts/dev.sh`, `Dockerfile`, `docker-compose.example.yml`.
 - **Development mode:** `scripts/dev.sh` runs the launcher (web with auto-reload + workers, [ADR-0005](0005-process-model-launcher-web-workers.md)) and the Vite dev server proxying `/api`, with `sample-library/` as the drives and `.dev-data/` (gitignored) as app data. The Mac needs uv, node and ffmpeg (Homebrew).
 - **Configuration:** environment variables. Development values are written in `scripts/dev.sh`, not in a `.env` file (agents must not read `.env*`, and development passwords are not secrets). Real passwords exist only in the Pi's compose file.
-- **Image:** multi-stage `Dockerfile`: a Node stage builds the UI; a python:3.12-slim (Debian) stage has the backend installed with uv, ffmpeg from apt and the built UI. FastAPI serves the UI and API on one port. Expected size about 300-400 MB. ARM64 is built with docker buildx and QEMU in CI (native ARM runners may not be available for a private repository); building on the Pi is the fallback.
+- **Image:** multi-stage `Dockerfile`: a Node stage builds the UI; a python:3.12-slim-bookworm stage (tag pinned) has the backend installed with uv, ffmpeg from apt and the built UI. FastAPI serves the UI and API on one port. Expected size about 300-400 MB. ARM64 is built with docker buildx and QEMU in CI (native ARM runners may not be available for a private repository); building on the Pi is the fallback.
 - **Tests:** unit and integration with pytest and vitest; e2e with Playwright (Chromium as stand-in for Brave, WebKit for Safari) against development mode with the sample library, locally and in CI; a smoke test of the built image in CI (container starts, health check OK, one page loads); performance against the vision's success criteria measured manually on the reference Pi.
 
 ## Alternatives considered
