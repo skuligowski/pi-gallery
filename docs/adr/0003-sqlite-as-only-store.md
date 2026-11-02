@@ -6,11 +6,11 @@
 
 ## Context
 
-The app must keep the index (metadata of tens of thousands of media files), the `dirId -> path` table and the indexer queue. All of these must survive reboots and processes being killed. The web process and one or more indexer workers read and write at the same time ([ADR-0005](0005-process-model-launcher-web-workers.md)). The Pi 4 also runs other services, so idle memory use and the number of parts to run must stay small. Installation should stay one container with one app data volume.
+The app must keep the index (metadata of tens of thousands of media files), the `directories` table and the indexer queue. All of these must survive reboots and processes being killed. The web process and one or more indexer workers read and write at the same time ([ADR-0005](0005-process-model-launcher-web-workers.md)). The Pi 4 also runs other services, so idle memory use and the number of parts to run must stay small. Installation should stay one container with one app data volume.
 
 ## Decision
 
-All data that must be kept lives in one SQLite file in app data. It is opened in WAL mode, which lets readers continue while one process writes, with a `busy_timeout` of about 5 s, which is how long a writer waits for another writer to finish. The file holds the index, the `dirId -> path` table, the queue ([ADR-0004](0004-generic-task-queue-on-sqlite.md)) and a data-format version. Thumbnails and preview images are files in app data, not stored inside the database.
+All data that must be kept lives in one SQLite file in app data. It is opened in WAL mode, which lets readers continue while one process writes, with a `busy_timeout` of about 5 s, which is how long a writer waits for another writer to finish. The file holds the index (the `media` table), the `directories` table, the queue (`queue_batches`, `queue_tasks`, [ADR-0004](0004-generic-task-queue-on-sqlite.md)) and a data-format version, kept in `PRAGMA user_version`. Thumbnails and preview images are files in app data, not stored inside the database.
 
 A small `db` module owns the connection setup, the creation of tables and the data-format version. Write transactions start with `BEGIN IMMEDIATE`, so a writer waits when another process is writing instead of failing at once. Every other module owns its own tables.
 

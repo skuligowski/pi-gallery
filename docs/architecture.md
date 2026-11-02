@@ -4,7 +4,7 @@
 
 **Status:** proposed in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md), all `Status: Proposed`. Nothing is built yet. The **walking skeleton** (the first, smallest change that runs end to end: an empty app, the gates, CI and the Docker image) is the first change that builds this shape.
 
-Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, preview image, Viewer, index, indexer, indexing run, queue, task, app data and sample library mean what the [vision's glossary](vision.md#glossary) says. This file also uses **run** for a group of tasks in the queue. An indexing run is a run of kind `indexing`.
+Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, preview image, Viewer, index, indexer, indexing run, queue, task, app data and sample library mean what the [vision's glossary](vision.md#glossary) says. This file also uses **batch** for a group of tasks in the queue. An indexing run is a batch of kind `indexing`.
 
 ## How it runs
 
@@ -34,8 +34,8 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
 |      |           v              v                 |                  |
 |      |    +--------------------------------+      |                  |
 |      |    | app data volume                |      |                  |
-|      |    |   SQLite (WAL): index,         |      |                  |
-|      |    |     dirId -> path, queue       |      |                  |
+|      |    |   SQLite (WAL): media,         |      |                  |
+|      |    |     directories, queue         |      |                  |
 |      |    |   thumbnails, preview images   |      |                  |
 |      |    |   installation secret          |      |                  |
 |      |    +--------------------------------+      |                  |
@@ -70,7 +70,7 @@ Repository layout ([ADR-0007](adr/0007-dev-mode-image-and-tests.md)):
 backend/                    uv project
   app/                      web process: FastAPI routes, Pydantic models, access checks, browsing, serving files and the UI
   library/                  drives, directories, safe path lookup, {dirId}
-  index/                    the index tables: media files and their metadata
+  media/                    the index: the `media` table with media files and their metadata
   queue/                    general-purpose task queue on SQLite
   db/                       SQLite connection setup, table creation, data-format version
   indexer/                  scan and thumbnail task handlers, photo and video processing
@@ -87,7 +87,7 @@ docker-compose.example.yml
 For each module: what it does, what it may use, and what it must not use.
 
 - **`db`:** opens the SQLite connection (WAL mode, `busy_timeout`, write transactions that start with `BEGIN IMMEDIATE`). At start-up it creates the tables of every module, and it stores and checks the data-format version. It uses SQLite only. It has no tables of its own; each module gives it the definitions of its own tables. It is the lowest layer: every module that stores data uses it, and it uses none of them ([ADR-0003](adr/0003-sqlite-as-only-store.md)).
-- **`queue`:** the `runs` and `tasks` tables and these operations:
+- **`queue`:** the `queue_batches` and `queue_tasks` tables and these operations:
   - add a task (ignored if a task with the same type and key is already waiting or running), claim, complete, fail, retry, statistics;
   - a registry that maps each task type to its handler function;
   - exclusive task types;
@@ -95,30 +95,30 @@ For each module: what it does, what it may use, and what it must not use.
   - failing the task of a worker that died or took too long.
 
   It uses `db` only. It must not know about photos, drives, directories or any other module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
-- **`library`:** the configured drives, live directory listings, path normalisation (writing every path the same way), safe path lookup (see [Safe file access](#safe-file-access)), calculating `{dirId}`, and the `dirId -> path` table. It uses the file system and `db` only. It must not use `app`, `index`, `indexer` or `queue`.
-- **`index`:** the index tables (media files with their size, modification time, kind, supported or unsupported, and metadata such as date taken) and the queries on them. It uses `db` only.
+- **`library`:** the configured drives, live directory listings, path normalisation (writing every path the same way), safe path lookup (see [Safe file access](#safe-file-access)), calculating `{dirId}`, and the `directories` table. It uses the file system and `db` only. It must not use `app`, `media`, `indexer` or `queue`.
+- **`media`:** the index, stored in the `media` table (one row per media file, with its size, modification time, kind, supported or unsupported, and metadata such as date taken), and the queries on it. It uses `db` only.
 - **`indexer`:** the task handlers it registers with the queue:
-  - the **scan task** walks the drives, fills the `dirId -> path` table, records new, changed and deleted media files in the index, adds thumbnail tasks for new or changed media files, and removes the index entries, thumbnails and preview images of deleted files;
+  - the **scan task** walks the drives, fills the `directories` table, records new, changed and deleted media files in the index, adds thumbnail tasks for new or changed media files, and removes the index entries, thumbnails and preview images of deleted files;
   - the **thumbnail task** reads metadata and writes the thumbnail and, for photos, the preview image. It marks unsupported media files as skipped.
 
-  It uses `queue`, `library`, `index`, pyvips and ffmpeg. It must not use `app` (the HTTP code).
-- **`app`:** the web process. The HTTP API and its Pydantic models (the contract), access checks, directory listings read live from the drives and combined with the index, looking up `{dirId}`, serving thumbnails, preview images and (from M3) originals, starting an indexing run, reporting queue progress, and serving the built UI. It uses `library`, `index` and `queue` (add tasks, statistics, retry). It must not do indexer work itself: no image processing in the web process.
+  It uses `queue`, `library`, `media`, pyvips and ffmpeg. It must not use `app` (the HTTP code).
+- **`app`:** the web process. The HTTP API and its Pydantic models (the contract), access checks, directory listings read live from the drives and combined with the index, looking up `{dirId}`, serving thumbnails, preview images and (from M3) originals, starting an indexing run, reporting queue progress, and serving the built UI. It uses `library`, `media` and `queue` (add tasks, statistics, retry). It must not do indexer work itself: no image processing in the web process.
 - **`launcher`:** starts one web process and `INDEXER_WORKERS` worker processes. When a worker crashes or takes too long, it marks the worker's running task failed (through the `queue` module) and starts a new worker. It resets running tasks on start, stops everything cleanly on shutdown, and exits when the web process dies ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). It uses `queue` and the start functions of `app` and `indexer`. It contains no gallery logic.
 - **`frontend`:** the UI. It talks to the backend only through the HTTP API, using the types generated from `openapi.json`. It must not use anything in `backend/`, so it can be rewritten using only `openapi.json` ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
 
 Dependencies point one way only:
 
 ```
-app, indexer  -->  library, index, queue  -->  db
+app, indexer  -->  library, media, queue  -->  db
 ```
 
-Never the other way. `library`, `index` and `queue` don't use each other. The reviewer agent checks this on every change that touches `backend/db/`, `backend/library/`, `backend/index/` or `backend/queue/`.
+Never the other way. `library`, `media` and `queue` don't use each other. The reviewer agent checks this on every change that touches `backend/db/`, `backend/library/`, `backend/media/` or `backend/queue/`.
 
 Drive access, path normalisation and the `{dirId}` calculation are needed both for browsing (`app`) and for the scan (`indexer`). That is why they live in `library`: `indexer` never imports from `app`.
 
 ## Safe file access
 
-- **Paths never come from requests.** A request names a directory by its `{dirId}` and a file by its name. `library` looks up the `{dirId}` in the `dirId -> path` table and accepts the file name only if that name is in the directory's live listing. Text from a request is never used to build a file path.
+- **Paths never come from requests.** A request names a directory by its `{dirId}` and a file by its name. `library` looks up the `{dirId}` in the `directories` table and accepts the file name only if that name is in the directory's live listing. Text from a request is never used to build a file path.
 - **Nothing outside the drives.** After following symlinks, every path must still be inside its drive's root directory. A symlink that points outside the drive is treated as if it didn't exist: it is not listed, not scanned and not served.
 - **Nothing written to the drives.** The drives are mounted read-only, and the app only reads them.
 
@@ -143,10 +143,10 @@ How users log in is decided in M2 (see [Not decided yet](#not-decided-yet)). The
 
 There is one SQLite file in app data. The `db` module opens it in WAL mode with a `busy_timeout` of about 5 s. In WAL mode, the web process and the workers can all read while one of them writes; a writer that has to wait for another writer waits up to the `busy_timeout` ([ADR-0003](adr/0003-sqlite-as-only-store.md)). The file holds:
 
-- **Index** (owned by `index`): what the app knows about media files beyond the directory listing. That is size and modification time (to find changed files on the next run), kind, supported or unsupported, and metadata such as date taken.
-- **`dirId -> path` table** (owned by `library`, see below).
-- **Queue:** the `runs` and `tasks` tables, owned by the `queue` module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
-- **Data-format version:** a new app version that changes the format sees the old version number at start-up and rebuilds the data (see [Upgrades](#upgrades)).
+- **`media` table** (owned by `media`), which is the index: what the app knows about media files beyond the directory listing. That is size and modification time (to find changed files on the next run), kind, supported or unsupported, and metadata such as date taken.
+- **`directories` table** (owned by `library`, see below): every known `{dirId}` with its drive id and path.
+- **`queue_batches` and `queue_tasks` tables**, owned by the `queue` module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
+- **Data-format version**, kept in SQLite's built-in `PRAGMA user_version` (a number in the file header, so no table is needed): a new app version that changes the format sees the old version number at start-up and rebuilds the data (see [Upgrades](#upgrades)).
 
 Rules for using the database:
 
@@ -164,18 +164,18 @@ Rules for using the database:
   - the path is in Unicode NFC form. macOS and Linux can store the same visible name as different bytes; NFC makes them give the same id;
   - the id is the first 128 bits of the HMAC, written as lowercase base32 without padding (26 characters).
 
-  The `dirId -> path` table stores the path exactly as it is on disk, so the directory can be opened even when its name on disk isn't in NFC form.
+  The `directories` table stores the path exactly as it is on disk, so the directory can be opened even when its name on disk isn't in NFC form.
 - **Reveals nothing.** Without the secret, nobody can calculate or guess the id from the path.
 - **Moved or renamed directory:** a new path gives a new `{dirId}`, so old links stop working, as the vision says.
-- **`dirId -> path` table.** An HMAC can't be turned back into the path, so the database keeps a table from each `{dirId}` to its drive id and relative path. Browsing fills it: listing a directory calculates and stores the ids of its subdirectories. So every link a user could have copied works, even before the indexer has ever run. The scan task also fills it for every directory it walks. The web process may keep a copy of the table in memory. Rebuilding app data never deletes this table, so saved links keep working through upgrades.
+- **`directories` table.** An HMAC can't be turned back into the path, so the database keeps a `directories` table: one row per known directory, with its `{dirId}`, drive id and relative path. Browsing fills it: listing a directory calculates and stores the ids of its subdirectories. So every link a user could have copied works, even before the indexer has ever run. The scan task also fills it for every directory it walks. The web process may keep a copy of the table in memory. Rebuilding app data never deletes this table, so saved links keep working through upgrades.
 
 ### Indexer queue
 
-The indexer's work is a queue stored in SQLite, so it survives restarts ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Starting an indexing run creates a run of kind `indexing` and adds one **scan task** to the queue.
+The indexer's work is a queue stored in SQLite, so it survives restarts ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Starting an indexing run creates a batch of kind `indexing` and adds one **scan task** to the queue.
 
-- **Scan task.** There is one per run. It is an exclusive type, so two scan tasks never run at the same time.
+- **Scan task.** There is one per indexing run. It is an exclusive type, so two scan tasks never run at the same time.
   - It walks all drives. It only lists directories and reads file sizes and modification times; it never opens media files.
-  - It fills the `dirId -> path` table.
+  - It fills the `directories` table.
   - For each new or changed media file, it writes the index entry (size, modification time) and adds a **thumbnail task**.
   - It removes the index entries, thumbnails and preview images of media files and directories that no longer exist.
   - It commits after each directory, so its transactions stay short and browsing never has to wait for it.
@@ -195,10 +195,10 @@ The indexer's work is a queue stored in SQLite, so it survives restarts ([ADR-00
 How a worker claims its next task. It is a single SQL statement, and SQLite runs only one write at a time, so two workers can never claim the same task:
 
 ```sql
-UPDATE tasks
+UPDATE queue_tasks
 SET status = 'running', owner = :worker
 WHERE id = (
-  SELECT id FROM tasks
+  SELECT id FROM queue_tasks
   WHERE status = 'waiting' AND type IN (:types)
   ORDER BY priority DESC, id
   LIMIT 1
@@ -217,7 +217,7 @@ RETURNING id, type, payload;
 ### Upgrades
 
 - Upgrading means pulling a new image version and restarting. There are no manual steps.
-- In the first version, all app data except the installation secret can be recreated from the drives and the secret. When a new version changes the data format (database layout, thumbnail format or size), it notices this from the data-format version in the database and rebuilds the data through the queue, in the background. The gallery stays usable meanwhile. Switching the thumbnail format works the same way. The `dirId -> path` table is kept during a rebuild.
+- In the first version, all app data except the installation secret can be recreated from the drives and the secret. When a new version changes the data format (database layout, thumbnail format or size), it notices this from the data-format version in the database and rebuilds the data through the queue, in the background. The gallery stays usable meanwhile. Switching the thumbnail format works the same way. The `directories` table is kept during a rebuild.
 - The installation secret must never be created again while app data exists, because it keeps `{dirId}`, and therefore saved links, the same. If the database exists but the secret is missing, the app does not start and shows a clear error, instead of creating a new secret.
 - Once albums exist (roadmap), the database holds data that can't be recreated. From then on it needs automatic migrations, with a backup of the database before each migration. The backup is made with `VACUUM INTO` or SQLite's backup API, because copying the file while the database is in use (WAL mode) can give a broken copy.
 
