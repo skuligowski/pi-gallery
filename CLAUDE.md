@@ -3,7 +3,7 @@
 One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
 Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
 
-**Status:** Phase 0 (setup). No stack chosen yet; it is decided in ADR-0001 during Phase 1.
+**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. Nothing is built yet; the next change is the walking skeleton.
 
 ## Commands
 
@@ -17,7 +17,8 @@ All gates go through one script. Hooks, CI and you run the same thing.
 | Validate specs       | `scripts/check.sh spec`       |
 | Lint + typecheck     | `scripts/check.sh fast`       |
 | Everything (CI gate) | `scripts/check.sh all`        |
-| Build / run          | _TBD with the stack (ADR-0001)_ |
+| Development mode     | `scripts/dev.sh` (from the walking skeleton, ADR-0007) |
+| Run (container)      | `pi-gallery run` (the launcher, ADR-0005) |
 
 Until the walking skeleton lands, lint/typecheck/test are stubs that print "not configured" and pass.
 Wiring them to real tools is part of the walking-skeleton change.
@@ -43,7 +44,9 @@ No parallel agents until the loop is stable (around Sprint 3).
 - One change = one PR = ≤1 day of work. Bigger work is split before it starts.
 - Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
-- Language-specific conventions: _TBD with the stack._
+- Backend (`backend/`): Python 3.12, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, queue → db` (docs/architecture.md).
+- Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
+- API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
 
 ## Definition of Done
 

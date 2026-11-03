@@ -1,6 +1,6 @@
 # ADR-0003: SQLite as the only store
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** core
 

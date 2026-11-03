@@ -1,6 +1,6 @@
 # ADR-0005: Process model: one launcher, one web process, N indexer workers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** non-core
 

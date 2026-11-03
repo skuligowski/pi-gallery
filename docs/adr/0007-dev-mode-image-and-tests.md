@@ -1,6 +1,6 @@
 # ADR-0007: Repository layout, development mode, Docker image and test levels
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** non-core
 
