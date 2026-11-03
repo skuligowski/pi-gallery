@@ -1,6 +1,6 @@
 # ADR-0002: Code-first API contract with committed openapi.json
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** non-core
 

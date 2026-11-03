@@ -1,6 +1,6 @@
 # ADR-0006: Image and video processing with pyvips and ffmpeg
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** core
 

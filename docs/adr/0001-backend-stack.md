@@ -1,6 +1,6 @@
 # ADR-0001: Python + FastAPI backend, React + TypeScript (Vite) UI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** non-core
 

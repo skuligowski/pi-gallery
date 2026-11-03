@@ -1,6 +1,6 @@
 # ADR-0004: Our own general-purpose task queue on SQLite
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** core
 
