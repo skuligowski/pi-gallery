@@ -20,6 +20,7 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
 |                                                                      |
 |        +-----------------------------+                               |
 |        | launcher  (pi-gallery run)  |                               |
+|        | launcher, queue, db         |                               |
 |        +-----------------------------+                               |
 |           | starts, watches, restarts                                |
 |           +------------------------+                                 |
@@ -28,6 +29,8 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
 |   | web process       |      | indexer worker x N      |             |
 |   | FastAPI, uvicorn  |      | default N = 1, nice,    |             |
 |   | API + built UI    |      | libvips, ffmpeg         |             |
+|   | app, library,     |      | indexer, library,       |             |
+|   | media, queue, db  |      | media, queue, db        |             |
 |   +-------------------+      +-------------------------+             |
 |      |           |              |                 |                  |
 |      |           | read/write   | read/write      |                  |
@@ -47,6 +50,8 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
   +----------------------------------------------------------+
 ```
 
+The last lines of each process box name the backend modules that run in it (see [Modules and boundaries](#modules-and-boundaries)). Every process opens its own SQLite connection through `db`.
+
 The web process and the workers never talk to each other directly. They share only the SQLite database and the thumbnail and preview files in app data ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). The browser asks the API for queue progress about every 2 s. Workers with nothing to do check the queue for new tasks every 1-2 s.
 
 ## Stack
@@ -55,6 +60,8 @@ See [ADR-0001](adr/0001-backend-stack.md).
 
 - **Backend:** Python 3.12 and FastAPI, run by uvicorn as one process. Tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests).
 - **UI:** React and TypeScript, built with Vite and tested with vitest. In production, FastAPI serves the built UI as static files on the same port as the API.
+- **UI styles:** CSS Modules written in LESS (`*.module.less`). Vite supports both out of the box; only the `less` compiler is added as a development dependency. Styles belong to one component, so class names never collide. Shared variables (colours, spacing, breakpoints) live in global LESS files that the modules import. No CSS-in-JS.
+- **UI component library:** to be chosen in the first UI change (see [Not decided yet](#not-decided-yet)). It must work with CSS Modules and LESS and must not need a CSS-in-JS runtime, so a headless or CSS-based library fits best.
 - **URLs:** the API and every route that returns a file (thumbnails, preview images, originals, video) start with `/api`. This includes the health check, `/api/health`. Every other path returns the UI's `index.html`, and the UI's router handles addresses such as `/library/{dirId}/IMG.jpg` (and later `/album/{token}`). In development mode, the Vite dev server forwards the same `/api` paths to the backend.
 - **API contract:** code-first. FastAPI generates `openapi.json` from the Python code (Pydantic models and routes), and the file is committed. The UI's TypeScript types are generated from it with openapi-typescript. `scripts/check.sh` fails if either file is out of date. Every type used in the API is a named Pydantic model or Enum, so it appears once in the contract and becomes one named TypeScript type ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
 - **Storage:** one SQLite file in app data ([ADR-0003](adr/0003-sqlite-as-only-store.md)).
@@ -75,7 +82,19 @@ backend/                    uv project
   db/                       SQLite connection setup, table creation, data-format version
   indexer/                  scan and thumbnail task handlers, photo and video processing
   launcher/                 `pi-gallery run`: starts and watches the web process and the workers
-frontend/                   React + TypeScript (Vite)
+frontend/                   React + TypeScript (Vite), an npm project
+  package.json              dependencies and scripts (dev, build, test, lint)
+  vite.config.ts            build, dev server, forwarding /api to the backend
+  tsconfig.json
+  index.html                the page that loads the app
+  public/                   files served as they are (favicon, web app manifest)
+  src/
+    main.tsx                entry point: mounts the app
+    api/                    TypeScript types generated from openapi.json (committed) and the API client
+    pages/                  one component per screen (library, Viewer, indexing progress)
+    components/             shared components, each with its own *.module.less
+    styles/                 global LESS: variables, reset
+    assets/                 images and fonts imported by the code
 openapi.json                generated API contract, committed
 sample-library/             drives with sample media files for development mode and tests
 scripts/check.sh            all gates
@@ -181,6 +200,7 @@ The indexer's work is a queue stored in SQLite, so it survives restarts ([ADR-00
   - It commits after each directory, so its transactions stay short and browsing never has to wait for it.
   - If a drive is unavailable (its root directory is missing or empty, while the index still has files for it), the scan skips it and deletes nothing for it.
 - **Thumbnail task:** reads the metadata into the index entry and creates the thumbnail and, for photos, the preview image. Unsupported media files end as **skipped**, not failed. Photos are judged by their format, videos by their codec (found with ffprobe).
+- **One batch per run:** the thumbnail tasks the scan adds join the scan's batch, so the progress view shows the whole indexing run, not only the scan. The scan task can be done while the run is still going: the run is finished when none of its tasks is waiting or running ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
 - **Order:** with one worker, thumbnail tasks start after the scan has finished. The scan should take minutes, not hours. From then on, the total number of thumbnail tasks is known.
 - **No duplicates:** every task has a key. The scan task always has the same key; a thumbnail task's key is its media file. Adding a task does nothing if a task with the same type and key is already waiting or running.
 - **Safe to repeat:** if a restart interrupts the scan, it starts again from the beginning. It skips files that are already in the index with the same size and modification time, and the task keys stop it from adding a second thumbnail task for the same file. So a restart only costs listing the directories again.
@@ -262,8 +282,10 @@ These are left on purpose to the change that needs them. Each may get its own AD
 - **How login works** (sessions, password hashing, limiting login attempts behind the proxy): the M2 login change, with its own ADR. It must follow the rules in [Access control](#access-control), which already leave room for the album links from the roadmap.
 - **Video seeking** (HTTP range requests): check that Starlette/FastAPI supports it, in the video playback change.
 - **UI internals** (router, a grid that only renders what is on screen, data fetching): the M1 UI changes.
+- **UI component library:** the first UI change, with the dependency approved there. It must not need CSS-in-JS (see [Stack](#stack)). Candidates are Mantine (v7 and later use plain CSS), React Aria Components and Radix Primitives (both headless: behaviour and accessibility only, styled by our own CSS Modules). It is judged by its bundle size on phones and by its touch and keyboard support.
 - **ARM64 build in CI** (QEMU or a real ARM machine): the walking skeleton.
 - **Frontend lint and format tool, and where e2e tests and the contract check run in `scripts/check.sh`:** the walking skeleton.
 - **Health check and logs** (what `/api/health` checks, the log format and where logs go): the walking skeleton.
 - **Reading metadata** (date taken and other EXIF fields for photos, creation time for videos): the M1 indexer change chooses the library (pyvips's EXIF fields, exifread or ffprobe tags), and the dependency is approved there.
 - **The vision's [open questions](vision.md#open-questions)** (directory sorting, sessions, starting indexing twice, operations) stay with the changes named there.
+- **Starting indexing twice** (indexer change): if a second run may start while one is unfinished, a thumbnail task still waiting from the first run stays in the first run's batch, and the second run's progress doesn't count it ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Refusing a second run while one is unfinished, and showing the current run instead, avoids this. That is the suggested answer.
