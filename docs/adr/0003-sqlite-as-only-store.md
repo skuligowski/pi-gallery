@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-01
+- **Amended:** 2026-11-04, before any code was written: base image `python:3.12-slim-bookworm` → `python:3.14-slim-trixie` (see ADR-0001). The user approved editing this accepted ADR as a one-time exception.
 - **Area:** core
 
 ## Context
@@ -24,5 +25,5 @@ A small `db` module owns the connection setup, the creation of tables and the da
 
 - No extra service. A backup is one file (plus the thumbnail directories), made with `VACUUM INTO` or SQLite's backup API. Copying the file while the database is in use (WAL mode) can give a broken copy.
 - WAL mode lets the web process read while a worker writes. Only one process can write at a time, so transactions must be short, and slow work (image processing) happens outside them.
-- Claiming a queue task in one statement uses `UPDATE ... RETURNING`, which needs SQLite 3.35 or newer. The base image is fixed to `python:3.12-slim-bookworm`, whose SQLite is new enough. (The plain `python:3.12-slim` tag moves to newer Debian versions over time.) The app checks the SQLite version at start-up.
+- Claiming a queue task in one statement uses `UPDATE ... RETURNING`, which needs SQLite 3.35 or newer. The base image is fixed to `python:3.14-slim-trixie` (Debian 13), whose SQLite (3.46) is new enough. (The plain `python:3.14-slim` tag moves to newer Debian versions over time.) The app checks the SQLite version at start-up.
 - Workers on other machines (for example a future AI worker) can't share a SQLite file over the network. They would need an API in front of the queue, decided when it is needed.

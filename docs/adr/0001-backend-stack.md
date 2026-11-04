@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-01
+- **Amended:** 2026-11-04, before any code was written: Python 3.12 → 3.14, so the project starts on a version with full bug-fix support. The user approved editing this accepted ADR as a one-time exception.
 - **Area:** non-core
 
 ## Context
@@ -10,7 +11,7 @@ The vision says the UI is a React web app used in mobile browsers. It leaves the
 
 ## Decision
 
-The backend is Python 3.12 with FastAPI, run by uvicorn. Python tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests). The UI is React and TypeScript, built with Vite and tested with vitest. UI styles are CSS Modules written in LESS (`*.module.less`, with `less` as a development dependency), without CSS-in-JS. The UI component library is chosen in the first UI change and must work with that styling. Backend and UI are separate projects (`backend/`, `frontend/`), connected only by the HTTP API contract ([ADR-0002](0002-api-contract-code-first-openapi.md)).
+The backend is Python 3.14 with FastAPI, run by uvicorn. Python tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests). The UI is React and TypeScript, built with Vite and tested with vitest. UI styles are CSS Modules written in LESS (`*.module.less`, with `less` as a development dependency), without CSS-in-JS. The UI component library is chosen in the first UI change and must work with that styling. Backend and UI are separate projects (`backend/`, `frontend/`), connected only by the HTTP API contract ([ADR-0002](0002-api-contract-code-first-openapi.md)).
 
 ## Alternatives considered
 

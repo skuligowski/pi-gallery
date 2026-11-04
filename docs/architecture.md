@@ -58,7 +58,7 @@ The web process and the workers never talk to each other directly. They share on
 
 See [ADR-0001](adr/0001-backend-stack.md).
 
-- **Backend:** Python 3.12 and FastAPI, run by uvicorn as one process. Tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests).
+- **Backend:** Python 3.14 and FastAPI, run by uvicorn as one process. Tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests).
 - **UI:** React and TypeScript, built with Vite and tested with vitest. In production, FastAPI serves the built UI as static files on the same port as the API.
 - **UI styles:** CSS Modules written in LESS (`*.module.less`). Vite supports both out of the box; only the `less` compiler is added as a development dependency. Styles belong to one component, so class names never collide. Shared variables (colours, spacing, breakpoints) live in global LESS files that the modules import. No CSS-in-JS.
 - **UI component library:** to be chosen in the first UI change (see [Not decided yet](#not-decided-yet)). It must work with CSS Modules and LESS and must not need a CSS-in-JS runtime, so a headless or CSS-based library fits best.
@@ -67,7 +67,7 @@ See [ADR-0001](adr/0001-backend-stack.md).
 - **Storage:** one SQLite file in app data ([ADR-0003](adr/0003-sqlite-as-only-store.md)).
 - **Background work:** our own small task queue on SQLite, without a queue library ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
 - **Media processing:** pyvips (the libvips library, installed with pyvips-binary) for photos, ffprobe and ffmpeg for videos. Output is WebP ([ADR-0006](adr/0006-image-and-video-processing.md)).
-- **Packaging and tests:** a Docker image built in several stages, based on `python:3.12-slim-bookworm`. Playwright for end-to-end (e2e) tests ([ADR-0007](adr/0007-dev-mode-image-and-tests.md)).
+- **Packaging and tests:** a Docker image built in several stages, based on `python:3.14-slim-trixie`. Playwright for end-to-end (e2e) tests ([ADR-0007](adr/0007-dev-mode-image-and-tests.md)).
 
 ## Modules and boundaries
 
@@ -247,7 +247,7 @@ See [ADR-0005](adr/0005-process-model-launcher-web-workers.md) and [ADR-0007](ad
 
 - **One command everywhere:** `pi-gallery run` (the launcher) is what the container starts. It is also what development mode runs on the Mac. In the container it runs as the main process (PID 1, using the exec form in the Dockerfile), so it receives the stop signal from `docker stop`. It passes the signal on to its processes and waits for them to finish.
 - **Configuration:** environment variables only (drives, passwords from M2, `INDEXER_WORKERS`, thumbnail format). Development values are written in `scripts/dev.sh`, not in a `.env` file. Real passwords exist only in the compose file on the Pi.
-- **Image:** the `Dockerfile` has several stages. A Node stage builds the UI. The final stage is `python:3.12-slim-bookworm` (a fixed Debian version) with the backend installed by uv, ffmpeg from apt, and the built UI. Expected size: about 300-400 MB. FastAPI serves the API and the UI on one plain-HTTP port; HTTPS is handled by the reverse proxy. Images are published with version tags.
+- **Image:** the `Dockerfile` has several stages. A Node stage builds the UI. The final stage is `python:3.14-slim-trixie` (a fixed Debian version) with the backend installed by uv, ffmpeg from apt, and the built UI. Expected size: about 300-400 MB. FastAPI serves the API and the UI on one plain-HTTP port; HTTPS is handled by the reverse proxy. Images are published with version tags.
 - **ARM64 build:** in CI, using docker buildx with QEMU (which emulates ARM64 on a normal CI machine). Building on the Pi is the fallback. The walking skeleton decides whether a real ARM CI machine can replace QEMU.
 - **Install:** `docker-compose.example.yml` shows one service with the drive volumes, the app data volume, the environment variables and a restart policy. If the web process dies, the launcher exits and Docker's restart policy restarts the container.
 - **Resource limits on the Pi:** workers run with low CPU priority (nice) and with `VIPS_CONCURRENCY=1` each, so browsing stays fast during an indexing run. ionice (low disk priority) is set too, but it only works with the BFQ disk scheduler. So the real protection for the Pi's other services is a memory and CPU limit on the container (`mem_limit`, `cpus`), shown in `docker-compose.example.yml`.
