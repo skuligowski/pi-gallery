@@ -20,7 +20,7 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
 |                                                                      |
 |        +-----------------------------+                               |
 |        | launcher  (pi-gallery run)  |                               |
-|        | launcher, queue, db         |                               |
+|        | launcher, taskqueue, db     |                               |
 |        +-----------------------------+                               |
 |           | starts, watches, restarts                                |
 |           +------------------------+                                 |
@@ -30,7 +30,8 @@ Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, previ
 |   | FastAPI, uvicorn  |      | default N = 1, nice,    |             |
 |   | API + built UI    |      | libvips, ffmpeg         |             |
 |   | app, library,     |      | indexer, library,       |             |
-|   | media, queue, db  |      | media, queue, db        |             |
+|   | media, taskqueue, |      | media, taskqueue, db    |             |
+|   | db                |      |                         |             |
 |   +-------------------+      +-------------------------+             |
 |      |           |              |                 |                  |
 |      |           | read/write   | read/write      |                  |
@@ -78,7 +79,7 @@ backend/                    uv project
   app/                      web process: FastAPI routes, Pydantic models, access checks, browsing, serving files and the UI
   library/                  drives, directories, safe path lookup, {dirId}
   media/                    the index: the `media` table with media files and their metadata
-  queue/                    general-purpose task queue on SQLite
+  taskqueue/                general-purpose task queue on SQLite
   db/                       SQLite connection setup, table creation, data-format version
   indexer/                  scan and thumbnail task handlers, photo and video processing
   launcher/                 `pi-gallery run`: starts and watches the web process and the workers
@@ -106,7 +107,7 @@ docker-compose.example.yml
 For each module: what it does, what it may use, and what it must not use.
 
 - **`db`:** opens the SQLite connection (WAL mode, `busy_timeout`, write transactions that start with `BEGIN IMMEDIATE`). At start-up it creates the tables of every module, and it stores and checks the data-format version. It uses SQLite only. It has no tables of its own; each module gives it the definitions of its own tables. It is the lowest layer: every module that stores data uses it, and it uses none of them ([ADR-0003](adr/0003-sqlite-as-only-store.md)).
-- **`queue`:** the `queue_batches` and `queue_tasks` tables and these operations:
+- **`taskqueue`:** the `queue_batches` and `queue_tasks` tables and these operations:
   - add a task (ignored if a task with the same type and key is already waiting or running), claim, complete, fail, retry, statistics;
   - a registry that maps each task type to its handler function;
   - exclusive task types;
@@ -114,24 +115,24 @@ For each module: what it does, what it may use, and what it must not use.
   - failing the task of a worker that died or took too long.
 
   It uses `db` only. It must not know about photos, drives, directories or any other module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
-- **`library`:** the configured drives, live directory listings, path normalisation (writing every path the same way), safe path lookup (see [Safe file access](#safe-file-access)), calculating `{dirId}`, and the `directories` table. It uses the file system and `db` only. It must not use `app`, `media`, `indexer` or `queue`.
+- **`library`:** the configured drives, live directory listings, path normalisation (writing every path the same way), safe path lookup (see [Safe file access](#safe-file-access)), calculating `{dirId}`, and the `directories` table. It uses the file system and `db` only. It must not use `app`, `media`, `indexer` or `taskqueue`.
 - **`media`:** the index, stored in the `media` table (one row per media file, with its size, modification time, kind, supported or unsupported, and metadata such as date taken), and the queries on it. It uses `db` only.
 - **`indexer`:** the task handlers it registers with the queue:
   - the **scan task** walks the drives, fills the `directories` table, records new, changed and deleted media files in the index, adds thumbnail tasks for new or changed media files, and removes the index entries, thumbnails and preview images of deleted files;
   - the **thumbnail task** reads metadata and writes the thumbnail and, for photos, the preview image. It marks unsupported media files as skipped.
 
-  It uses `queue`, `library`, `media`, pyvips and ffmpeg. It must not use `app` (the HTTP code).
-- **`app`:** the web process. The HTTP API and its Pydantic models (the contract), access checks, directory listings read live from the drives and combined with the index, looking up `{dirId}`, serving thumbnails, preview images and (from M3) originals, starting an indexing run, reporting queue progress, and serving the built UI. It uses `library`, `media` and `queue` (add tasks, statistics, retry). It must not do indexer work itself: no image processing in the web process.
-- **`launcher`:** starts one web process and `INDEXER_WORKERS` worker processes. When a worker crashes or takes too long, it marks the worker's running task failed (through the `queue` module) and starts a new worker. It resets running tasks on start, stops everything cleanly on shutdown, and exits when the web process dies ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). It uses `queue` and the start functions of `app` and `indexer`. It contains no gallery logic.
+  It uses `taskqueue`, `library`, `media`, pyvips and ffmpeg. It must not use `app` (the HTTP code).
+- **`app`:** the web process. The HTTP API and its Pydantic models (the contract), access checks, directory listings read live from the drives and combined with the index, looking up `{dirId}`, serving thumbnails, preview images and (from M3) originals, starting an indexing run, reporting queue progress, and serving the built UI. It uses `library`, `media` and `taskqueue` (add tasks, statistics, retry). It must not do indexer work itself: no image processing in the web process.
+- **`launcher`:** starts one web process and `INDEXER_WORKERS` worker processes. When a worker crashes or takes too long, it marks the worker's running task failed (through the `taskqueue` module) and starts a new worker. It resets running tasks on start, stops everything cleanly on shutdown, and exits when the web process dies ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). It uses `taskqueue` and the start functions of `app` and `indexer`. It contains no gallery logic.
 - **`frontend`:** the UI. It talks to the backend only through the HTTP API, using the types generated from `openapi.json`. It must not use anything in `backend/`, so it can be rewritten using only `openapi.json` ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
 
 Dependencies point one way only:
 
 ```
-app, indexer  -->  library, media, queue  -->  db
+app, indexer  -->  library, media, taskqueue  -->  db
 ```
 
-Never the other way. `library`, `media` and `queue` don't use each other. The reviewer agent checks this on every change that touches `backend/db/`, `backend/library/`, `backend/media/` or `backend/queue/`.
+Never the other way. `library`, `media` and `taskqueue` don't use each other. The reviewer agent checks this on every change that touches `backend/db/`, `backend/library/`, `backend/media/` or `backend/taskqueue/`.
 
 Drive access, path normalisation and the `{dirId}` calculation are needed both for browsing (`app`) and for the scan (`indexer`). That is why they live in `library`: `indexer` never imports from `app`.
 
@@ -164,7 +165,7 @@ There is one SQLite file in app data. The `db` module opens it in WAL mode with 
 
 - **`media` table** (owned by `media`), which is the index: what the app knows about media files beyond the directory listing. That is size and modification time (to find changed files on the next run), kind, supported or unsupported, and metadata such as date taken.
 - **`directories` table** (owned by `library`, see below): every known `{dirId}` with its drive id and path.
-- **`queue_batches` and `queue_tasks` tables**, owned by the `queue` module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
+- **`queue_batches` and `queue_tasks` tables**, owned by the `taskqueue` module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
 - **Data-format version**, kept in SQLite's built-in `PRAGMA user_version` (a number in the file header, so no table is needed): a new app version that changes the format sees the old version number at start-up and rebuilds the data (see [Upgrades](#upgrades)).
 
 Rules for using the database:

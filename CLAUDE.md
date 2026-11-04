@@ -44,7 +44,7 @@ No parallel agents until the loop is stable (around Sprint 3).
 - One change = one PR = ≤1 day of work. Bigger work is split before it starts.
 - Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
-- Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, queue → db` (docs/architecture.md).
+- Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
 - Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
 - API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
 
