@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** core
+- **Amended:** 2026-11-04, before any code was written: the module `queue` is renamed `taskqueue`, because a top-level `queue` package would shadow Python's standard library module `queue`. The user approved editing this accepted ADR as a one-time exception.
 
 ## Context
 
@@ -17,7 +18,7 @@ The roadmap adds an AI worker that may run on another machine and may handle oth
 
 ## Decision
 
-pi-gallery has its own general-purpose queue module (`backend/queue/`) on SQLite. In M1 it uses no queue library.
+pi-gallery has its own general-purpose queue module, `taskqueue` (`backend/taskqueue/`), on SQLite. In M1 it uses no queue library.
 
 - **Tables:** `queue_batches` (a batch is a group of tasks with a kind; an indexing run is a batch of kind `indexing`) and `queue_tasks`. A task has a status (`waiting`, `running`, `done`, `failed`, `skipped`), an owner (the worker's name), a type, a key, a payload (JSON), a reason, a priority and a start time.
 - **Batches:** every task belongs to exactly one batch. A task added by a handler joins the batch of the task that added it, so the thumbnail tasks a scan adds belong to the scan's indexing run. A batch has no status of its own: it is finished when none of its tasks is `waiting` or `running`. Retrying a failed task by hand sets it back to `waiting` in its own batch, so that batch is unfinished again. Statistics per batch count only that batch's tasks.
