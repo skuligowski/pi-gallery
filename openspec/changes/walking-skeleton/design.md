@@ -171,6 +171,20 @@ Following CLAUDE.md (`<capability>: WHEN … THEN …`):
 - **vitest and Playwright:** `describe("<capability>")` with `it("WHEN … THEN …")`.
 - **pytest:** one file per capability and level (`tests/integration/test_ui_serving.py`), with test functions named `test_when_…_then_…`. pytest can't put spaces in names, so the docstring holds the scenario's exact WHEN/THEN text.
 
+### 12. Order of work: fast gates and stubs first, the other gates last
+
+The gates are turned on in two steps:
+
+1. **Right after scaffolding (tasks, group 1):** `scripts/setup.sh`, the `lint` and `typecheck` gates with the stamp check, the toolchain setup in CI, and interface stubs for everything the tests import. A stub has the final signature and a body that raises `NotImplementedError` (backend) or throws or renders nothing (frontend).
+2. **After the implementation (tasks, group 7):** the `test`, `contract` and `e2e` gates, and `all` extended to run them.
+
+Why: the after-edit hook runs `check.sh fast`. With the fast gates on from the start, the tester and the implementer get ruff, pyright, Biome and `tsc` feedback on every edit. The stubs let the tests typecheck and fail on behaviour instead of on imports. The tests the user reviews in task 2.6 are already lint-clean and type-correct, so nobody has to touch them afterwards. The `test` gate stays a stub until the tests pass, so the stop hook doesn't block the tester while its tests are meant to fail.
+
+Rejected:
+- Turning all gates on at the end: nothing is checked while the code and tests are written. Every lint and type error then arrives at once, some of them in reviewed test files that the implementer must not edit.
+- Turning all gates on at the start: the stop hook would block the tester on its own failing tests.
+- Letting the tester write the stubs (its agent definition allows minimal stubs): the first test edit would fail the typecheck hook before any stub exists, and the signatures are already fixed by decisions 4, 6, 7 and 8.
+
 ### Docs updated
 
 - **docs/architecture.md:**
@@ -193,7 +207,7 @@ Following CLAUDE.md (`<capability>: WHEN … THEN …`):
 - [The UI route is security-relevant (path traversal)] → Decision 5, scenarios that send raw paths, user review of those tests in full, and `/security-review` on the PR.
 - [`openapi.json` contains the app version, so every version bump changes it] → Accepted: a version bump is a deliberate commit, and `scripts/contract.sh` updates it.
 - [Each later module must be added to hatchling's `packages` list] → Forgetting it fails the first import in that change's tests, so it can't go unnoticed.
-- [The existing stop hook blocks the tester while its tests are meant to fail] → Not in this change: the tests are written while the gates are still stubs. It affects every later change. Fixing it means changing the hooks, which only the user can request.
+- [The existing stop hook blocks the tester while its tests are meant to fail] → Not in this change: the `test` gate stays a stub until the tests pass (decision 12). It affects every later change. Fixing it means changing the hooks, which only the user can request.
 - [uvicorn's access log will record every docker-compose health probe] → A note for the `launcher` and `docker-image` changes (log the health route at DEBUG, or filter it).
 - [Biome doesn't check LESS] → Accepted (decision 3).
 
