@@ -1,6 +1,6 @@
 # Proposal: walking-skeleton
 
-**Area:** non-core (scaffolding, gates, CI), with two security rules that get core-level review: the access check (`access-control`) and path containment when serving the UI (`ui-serving`). The user reads those tests in full, not just a skim.
+**Area:** non-core (scaffolding, gates, CI), with one security rule that gets core-level review: the access check (`access-control`). The user reads its tests in full, not just a skim.
 
 ## Why
 
@@ -12,19 +12,19 @@ Create an empty pi-gallery whose backend and UI run end to end in tests and CI. 
 
 ### Split
 
-The playbook's walking skeleton (step 1.4: "app shell, CI, one e2e test, deploy") doesn't fit in one day, so it is three changes:
+The playbook's walking skeleton (step 1.4: "app shell, CI, one e2e test, deploy") doesn't fit in one day, so it is four changes:
 
-1. **`walking-skeleton` (this change):** backend and UI projects, health check, access check, serving the UI, the API contract and its check, real gates in `scripts/check.sh` and CI, e2e tests. The e2e tests start the backend with plain uvicorn.
-2. **`launcher` (next):** `pi-gallery run` (ADR-0005), with signal handling, process-group cleanup, logs (`LOG_LEVEL`), configuration from environment variables (host, port, UI directory), automatic reload, and `scripts/dev.sh`. The e2e setup then switches from plain uvicorn to the launcher.
-3. **`docker-image`:** `Dockerfile`, `docker-compose.example.yml` with a health check, the ARM64 build in CI and the image smoke test.
+1. **`walking-skeleton` (this change):** backend and UI projects, health check, access check, the API contract and its check, real gates in `scripts/check.sh` and CI, e2e tests. The e2e tests start the backend with plain uvicorn.
+2. **`ui-serving` (next):** the backend serves the built UI and `index.html` for every non-API path, and never a file outside the UI directory. A draft is in `openspec/changes/ui-serving/`.
+3. **`launcher`:** `pi-gallery run` (ADR-0005), with signal handling, process-group cleanup, logs (`LOG_LEVEL`), configuration from environment variables (host, port, UI directory), automatic reload, and `scripts/dev.sh`. The e2e setup then switches from plain uvicorn to the launcher.
+4. **`docker-image`:** `Dockerfile`, `docker-compose.example.yml` with a health check, the ARM64 build in CI and the image smoke test.
 
 ### Scope in
 
-- `backend/`: a uv project. It holds only the module this change needs, `app` (`backend/app/`), laid out as in ADR-0007. It contains the health check, the access check, serving the built UI and exporting the contract.
+- `backend/`: a uv project. It holds only the module this change needs, `app` (`backend/app/`), laid out as in ADR-0007. It contains the health check, the access check and exporting the contract.
 - `GET /api/health`, returning a named Pydantic model with the status and the app version.
 - The "locked by default" rule from docs/architecture.md (Access control): one app-wide access check with an explicit list of public routes, and a test that every other route refuses a caller when the check refuses. In M1 the check lets everyone in; M2 login changes only that one function.
 - FastAPI's built-in documentation routes (`/docs`, `/redoc`, `/openapi.json`) are switched off. The contract is the committed `openapi.json`, not a live route.
-- Serving the built UI from a directory passed to the app factory. `/api` paths are never answered with the UI; every other path gets a file from that directory or its `index.html`, and never anything outside it.
 - `openapi.json` at the repository root and the UI's generated TypeScript types, both committed, and a check that fails when either is out of date (ADR-0002).
 - `frontend/`: a Vite + React + TypeScript project in the layout of docs/architecture.md. It has one page that shows the app name and the backend's status. Styles are CSS Modules in LESS.
 - `scripts/setup.sh`: installs the locked dependencies (uv, npm), the Playwright browsers and pyright's runtime. `scripts/check.sh` never installs anything; when something is missing it fails and names this script.
@@ -37,6 +37,7 @@ The playbook's walking skeleton (step 1.4: "app shell, CI, one e2e test, deploy"
 
 ### Scope out
 
+- Serving the built UI from the backend: the `ui-serving` change. Until then the UI is served only by the Vite dev server.
 - `pi-gallery run`, `scripts/dev.sh`, logging configuration, environment-variable configuration: the `launcher` change.
 - Docker image, compose file, ARM64 build, image smoke test and the compose health check: the `docker-image` change.
 - The modules `db`, `taskqueue`, `library`, `media`, `indexer`: their own changes.
@@ -47,7 +48,7 @@ The playbook's walking skeleton (step 1.4: "app shell, CI, one e2e test, deploy"
 
 ```
 backend/pyproject.toml, backend/uv.lock, backend/.python-version
-backend/app/                       (__init__, FastAPI app factory, health route and models, access check, UI serving, contract export)
+backend/app/                       (__init__, FastAPI app factory, health route and models, access check, contract export)
 backend/tests/unit/, backend/tests/integration/
 frontend/package.json, frontend/package-lock.json, frontend/.nvmrc
 frontend/vite.config.ts, frontend/tsconfig*.json, frontend/biome.json
@@ -74,9 +75,8 @@ scripts/check.sh, scripts/setup.sh, scripts/contract.sh
 ### New Capabilities
 
 - `health-check`: the health endpoint that tells a caller (the UI, later docker-compose) whether the app is up and which version runs, and how the UI shows it.
-- `ui-serving`: how the web process splits paths between the API and the UI, and how it serves the built UI without ever serving files outside it.
 - `access-control`: which routes need an allowed caller (all of them, by default) and which are public.
-- `api-contract`: the committed `openapi.json` and generated UI types, and the check that keeps them in step with the code.
+- `api-contract`: the committed `openapi.json` and generated UI types, the check that keeps them in step with the code, and the framework's live documentation routes being switched off.
 
 ### Modified Capabilities
 
@@ -93,7 +93,7 @@ None (no specs exist yet).
 - Every scenario in `specs/` has a test at the level named there (pytest unit or integration, vitest, Playwright e2e), and they all pass.
 - `scripts/check.sh all` passes in a fresh clone after `scripts/setup.sh`, and CI is green on the PR.
 - The contract gate is shown to fail when `openapi.json` is out of date (output in the PR).
-- By hand: the built UI served by the backend shows "Backend connected (version 0.1.0)" (screenshot in the PR).
+- By hand: the UI in the Vite dev server, with the backend on uvicorn, shows "Backend connected (version 0.1.0)" (screenshot in the PR).
 
 ## Submit
 
@@ -101,6 +101,7 @@ Branch `change/walking-skeleton`, Conventional Commits (`chore:`, `feat(app):`, 
 
 ## Forbidden
 
+- No serving of UI files from the backend (the `ui-serving` change).
 - No launcher, `dev.sh`, Docker, compose or ARM64 work (next changes).
 - No other backend modules than `app`; no SQLite; no files written outside build output and test temporary directories.
 - No dependencies beyond the list below. No CSS-in-JS, no component library, no router, no API client library.

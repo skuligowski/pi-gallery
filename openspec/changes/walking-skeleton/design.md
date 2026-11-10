@@ -14,10 +14,11 @@ docs/architecture.md leaves three things to this change: the frontend lint tool,
 
 **Goals:**
 - Every later change can add a route, a page or a module and get real feedback from the hooks and CI without touching the gates again.
-- The two security rules that every later route depends on (the access check and path containment for UI files) are in place, with tests that would fail if they were missing.
+- The security rule that every later route depends on (the access check) is in place, with tests that would fail if it were missing.
 
 **Non-Goals:**
 - Process supervision, signals, configuration from environment variables, logging setup (`launcher`).
+- Serving the built UI from the backend (`ui-serving`).
 - Production packaging (`docker-image`).
 - Any decision about routing, data fetching or a component library in the UI.
 
@@ -69,41 +70,26 @@ Rejected: ESLint + Prettier + typescript-eslint + eslint-plugin-react-hooks (fou
 
 Accepted limitation: Biome doesn't lint LESS files. Vite's LESS compiler still fails the build on syntax errors.
 
-### 4. App factory and route order
+### 4. App factory and routes
 
-`app.main.create_app(ui_dir: Path | None = None) -> FastAPI` builds the app with `FastAPI(docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. Routes are registered in this order:
+`app.main.create_app() -> FastAPI` builds the app with `FastAPI(docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. It registers two routers:
 
 1. **Public API router:** `GET /api/health`.
 2. **Protected API router:** has the access check as a router-wide dependency. It is empty in this change.
-3. **API not-found route:** `/api` and `/api/{rest:path}`, for all methods, public, left out of the contract. It answers 404 `{"detail": "Not Found"}`. Because it comes after the API routers, it only catches what they don't match.
-4. **UI route** (only when `ui_dir` is given): `/{path:path}`, `GET` and `HEAD`, public, left out of the contract. Because it accepts only `GET` and `HEAD`, Starlette answers other methods on its paths with 405.
 
-`app.main.create_app_from_env()` is a no-argument factory for `uvicorn --factory`. It reads `PI_GALLERY_UI_DIR` and passes it on. Validating the rest of the configuration is the `launcher` change's job.
+Paths that no route matches get FastAPI's default answer, 404 `{"detail": "Not Found"}`. The e2e tests start it with `uvicorn app.main:create_app --factory`.
 
-`ui_dir` is resolved once when the app is created. A directory that doesn't exist or lacks `index.html` raises `ValueError` naming the directory (spec: ui-serving, "An unusable UI directory stops start-up").
+The `ui-serving` change adds the `ui_dir` parameter, the UI route and the API not-found route that the UI route makes necessary.
 
-### 5. Serving UI files: reject anything that can't be safe, then resolve and check containment
+### 5. Serving UI files: moved to the `ui-serving` change
 
-The UI route works on the raw request path (`request.scope["path"]`, which Starlette has already percent-decoded), not on the matched path parameter. It answers with `index.html` unless every step below passes:
-
-1. Strip exactly one leading `/`. Reject the path if what remains is empty, starts with `/` (an absolute path; `Path(root) / "/etc/passwd"` would be `/etc/passwd`), contains a NUL character, or has a `..` segment.
-2. `(ui_root / rel).resolve(strict=True)`, catching `OSError`, `ValueError` and `RuntimeError`. This follows symlinks, so a symlinked file or directory that leads outside resolves to a path outside.
-3. Accept only if the resolved path `is_relative_to(ui_root)` (the resolved root) and `is_file()`. Then send a `FileResponse`.
-
-Step 1 makes the common attacks cheap to reject and easy to read. Steps 2 and 3 are the real guarantee: even if step 1 missed a case, a path that resolves outside the root is never served.
-
-Testing (spec: ui-serving): httpx, which TestClient uses, removes `.` and `..` segments before sending. So the literal-`..` and absolute-path scenarios call the ASGI app directly with a hand-built HTTP scope. The test also asserts that the raw path still contains `..`, so it can't pass without exercising the check.
-
-Rejected:
-- Starlette's `StaticFiles(html=True)`: it serves `index.html` only for directories, so `/library/abc` would get 404.
-- `StaticFiles` plus a 404 handler that returns `index.html`: a 404 handler would also catch unknown `/api` paths.
-- Containment by string prefix (`str(path).startswith(str(root))`): `/ui-evil` starts with `/ui`.
+Nothing serves the built UI until the Docker image exists: development mode and the e2e tests get the UI from Vite. So this part, with its path-containment rules and 19 scenarios, is its own change (proposal, "Split"). The number is kept so the other decisions keep theirs.
 
 ### 6. Access check: a dependency on the protected router
 
 `app.access.require_caller` is the one access check. In M1 it allows everyone; M2 replaces its body. Refusing raises `HTTPException(401, "Not authenticated")` without headers, so there is no `WWW-Authenticate` header.
 
-`app.access.PUBLIC_ROUTES` lists the public routes as (methods, path) pairs: the health route, the API not-found route and the UI route.
+`app.access.PUBLIC_ROUTES` lists the public routes as (methods, path) pairs. In this change that is the health route only; the `ui-serving` change adds the API not-found route and the UI route.
 
 For tests, `create_app` takes `extra_protected_routers`, a list of routers to include under the protected router the same way production feature routers are. That's how the scenarios add a route.
 
@@ -113,7 +99,7 @@ The coverage test (spec: access-control) does two things:
 
 The test fails if there are no non-public routes to call, so it can never pass without checking anything. In this change, its own added route guarantees there is one.
 
-Rejected: a middleware (it runs for UI files too, doesn't show per route, and can't be swapped with `dependency_overrides` in tests); a dependency on each route (easy to forget, which is exactly what the rule prevents).
+Rejected: a middleware (it would run for UI files too, doesn't show per route, and can't be swapped with `dependency_overrides` in tests); a dependency on each route (easy to forget, which is exactly what the rule prevents).
 
 ### 7. Contract generation and check
 
@@ -176,9 +162,9 @@ Following CLAUDE.md (`<capability>: WHEN … THEN …`):
 The gates are turned on in two steps:
 
 1. **Right after scaffolding (tasks, group 1):** `scripts/setup.sh`, the `lint` and `typecheck` gates with the stamp check, the toolchain setup in CI, and interface stubs for everything the tests import. A stub has the final signature and a body that raises `NotImplementedError` (backend) or throws or renders nothing (frontend).
-2. **After the implementation (tasks, group 7):** the `test`, `contract` and `e2e` gates, and `all` extended to run them.
+2. **After the implementation (tasks, group 6):** the `test`, `contract` and `e2e` gates, and `all` extended to run them.
 
-Why: the after-edit hook runs `check.sh fast`. With the fast gates on from the start, the tester and the implementer get ruff, pyright, Biome and `tsc` feedback on every edit. The stubs let the tests typecheck and fail on behaviour instead of on imports. The tests the user reviews in task 2.6 are already lint-clean and type-correct, so nobody has to touch them afterwards. The `test` gate stays a stub until the tests pass, so the stop hook doesn't block the tester while its tests are meant to fail.
+Why: the after-edit hook runs `check.sh fast`. With the fast gates on from the start, the tester and the implementer get ruff, pyright, Biome and `tsc` feedback on every edit. The stubs let the tests typecheck and fail on behaviour instead of on imports. The tests the user reviews in task 2.5 are already lint-clean and type-correct, so nobody has to touch them afterwards. The `test` gate stays a stub until the tests pass, so the stop hook doesn't block the tester while its tests are meant to fail.
 
 Rejected:
 - Turning all gates on at the end: nothing is checked while the code and tests are written. Every lint and type error then arrives at once, some of them in reviewed test files that the implementer must not edit.
@@ -204,7 +190,6 @@ Rejected:
 
 - [The e2e gate makes every stop slower, including for read-only agents (two servers, two browsers)] → One file of tests today, about 20–40 s. If `all` grows beyond about 2 minutes, a later change can move e2e out of the stop hook. That's the user's decision.
 - [On a machine without `scripts/setup.sh`, every agent stop is blocked three times by the stop hook] → The message names `scripts/setup.sh`, and CLAUDE.md lists it as the first command.
-- [The UI route is security-relevant (path traversal)] → Decision 5, scenarios that send raw paths, user review of those tests in full, and `/security-review` on the PR.
 - [`openapi.json` contains the app version, so every version bump changes it] → Accepted: a version bump is a deliberate commit, and `scripts/contract.sh` updates it.
 - [Each later module must be added to hatchling's `packages` list] → Forgetting it fails the first import in that change's tests, so it can't go unnoticed.
 - [The existing stop hook blocks the tester while its tests are meant to fail] → Not in this change: the `test` gate stays a stub until the tests pass (decision 12). It affects every later change. Fixing it means changing the hooks, which only the user can request.

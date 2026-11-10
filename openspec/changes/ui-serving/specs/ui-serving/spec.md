@@ -85,8 +85,8 @@ A request SHALL never be answered with the content of a file outside the UI dire
 - **THEN** the response has status 200 and the content of `index.html`
 - **AND** the test is an integration test (pytest, with a temporary UI directory)
 
-### Requirement: Built-in API documentation routes are switched off
-The app SHALL NOT serve the framework's interactive documentation or a live API description (`/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`). These paths SHALL be handled like any other non-API path. The contract is the committed `openapi.json` file.
+### Requirement: Documentation paths are ordinary UI paths
+The framework's documentation paths (`/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`), which the `api-contract` capability switches off, SHALL be handled like any other non-API path.
 
 #### Scenario: Documentation paths with a built UI
 - **WHEN** a built UI is present and a client sends `GET /docs`, `GET /redoc` and `GET /openapi.json`

@@ -60,3 +60,11 @@ The contract SHALL list only the API's own operations: no UI routes, no not-foun
 - **WHEN** the contract is generated
 - **THEN** its `paths` contain exactly `/api/health`
 - **AND** the test is a unit test (pytest, on the generated contract)
+
+### Requirement: Built-in API documentation routes are switched off
+The app SHALL NOT serve the framework's interactive documentation or a live API description (`/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`). The contract is the committed `openapi.json` file.
+
+#### Scenario: Documentation paths
+- **WHEN** a client sends `GET /docs`, `GET /redoc` and `GET /openapi.json`
+- **THEN** each response has status 404
+- **AND** the test is an integration test (pytest, against the app)

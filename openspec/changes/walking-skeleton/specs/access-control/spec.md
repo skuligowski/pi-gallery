@@ -33,9 +33,9 @@ A refused request SHALL get HTTP 401 with the JSON body `{"detail": "Not authent
 - **AND** the test is an integration test (pytest, with the check overridden)
 
 ### Requirement: Public routes are listed explicitly
-The public routes SHALL be exactly: `GET /api/health`, the API's not-found answer for unknown `/api` paths, and the UI's files and `index.html` (every non-API `GET` and `HEAD`). They SHALL stay reachable even when the access check refuses every caller.
+The public routes SHALL be listed explicitly. In this version the list holds exactly one route, `GET /api/health`. Public routes SHALL stay reachable even when the access check refuses every caller.
 
 #### Scenario: Public routes with a refusing check
-- **WHEN** the access check is replaced in a test by one that refuses every caller, a built UI is present, and a client sends `GET /api/health`, `GET /`, `GET /library/abc123` and `GET /api/does-not-exist`
-- **THEN** they get 200 with the health body, 200 with `index.html`, 200 with `index.html`, and 404 with `{"detail": "Not Found"}`
-- **AND** the test is an integration test (pytest, with the check overridden and a temporary UI directory)
+- **WHEN** the access check is replaced in a test by one that refuses every caller, and a client sends `GET /api/health` and `GET /api/does-not-exist`
+- **THEN** they get 200 with the health body, and 404 with `{"detail": "Not Found"}`
+- **AND** the test is an integration test (pytest, with the check overridden)
