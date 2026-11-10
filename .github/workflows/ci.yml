@@ -21,14 +21,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install OpenSpec
         run: npm install -g @fission-ai/openspec@1.16.0
 
-      # Add stack setup (toolchain, dependency install, caching) here once ADR-0001 is accepted.
+      - name: Set up dependencies
+        run: scripts/setup.sh
 
       - name: Lint
         run: scripts/check.sh lint
