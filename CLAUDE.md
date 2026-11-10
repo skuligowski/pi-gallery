@@ -47,6 +47,7 @@ No parallel agents until the loop is stable (around Sprint 3).
 - Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
 - Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
 - API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
+- Write for a human reader, in replies, proposals, designs and PRs: plain words, short sentences, few of them. Explain how something works as numbered steps, then the catch, then the suggestion. No jargon without explaining it.
 
 ## Definition of Done
 
