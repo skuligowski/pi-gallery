@@ -83,6 +83,8 @@ spec() {
   openspec validate --all --strict --no-interactive
 }
 
+# Gates run as separate statements, not joined with &&: set -e is ignored inside
+# a function that runs in an && list, so a failure in the middle of a gate would pass.
 case "${1:-all}" in
   lint)      lint ;;
   typecheck) typecheck ;;
@@ -90,8 +92,8 @@ case "${1:-all}" in
   contract)  contract ;;
   spec)      spec ;;
   e2e)       e2e ;;
-  fast)      lint && typecheck ;;
-  all)       lint && typecheck && tests && contract && spec ;;
-  full)      lint && typecheck && tests && contract && spec && e2e ;;
+  fast)      lint; typecheck ;;
+  all)       lint; typecheck; tests; contract; spec ;;
+  full)      lint; typecheck; tests; contract; spec; e2e ;;
   *)         echo "usage: $0 {lint|typecheck|test|contract|spec|e2e|fast|all|full}" >&2; exit 64 ;;
 esac

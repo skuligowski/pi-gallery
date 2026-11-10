@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, FastAPI
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.routing import APIRoute
 
 from app.access import require_caller
@@ -12,9 +13,13 @@ def add_routes(app: FastAPI, router: APIRouter, *, public: bool = False) -> None
     check unless the caller says it is public. include_router keeps a router as a
     single entry in app.routes, and the access-control test needs to see each route.
 
-    callbacks and strict_content_type are not copied: add_api_route does not accept them."""
+    callbacks and strict_content_type are not copied: add_api_route does not take
+    them."""
     for route in router.routes:
         assert isinstance(route, APIRoute)
+        unique_id = route.generate_unique_id_function
+        if isinstance(unique_id, DefaultPlaceholder):
+            unique_id = unique_id.value
         app.add_api_route(
             route.path,
             route.endpoint,
@@ -42,7 +47,7 @@ def add_routes(app: FastAPI, router: APIRouter, *, public: bool = False) -> None
             response_class=route.response_class,
             name=route.name,
             openapi_extra=route.openapi_extra,
-            generate_unique_id_function=route.generate_unique_id_function,
+            generate_unique_id_function=unique_id,
         )
 
 
