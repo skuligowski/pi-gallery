@@ -75,10 +75,12 @@ Accepted limitation: Biome doesn't lint LESS files. Vite's LESS compiler still f
 
 ### 4. App factory and routes
 
-`app.main.create_app() -> FastAPI` builds the app with `FastAPI(docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. It registers two routers:
+`app.main.create_app() -> FastAPI` builds the app with `FastAPI(title="pi-gallery", docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. There is no protected router object. Routes are added to the app one by one through `add_routes(app, router, *, public=False)`, which copies every setting `app.add_api_route` accepts from each route. Routes are locked by default: `add_routes` adds `Depends(require_caller)` to every route unless the caller passes `public=True`.
 
-1. **Public API router:** `GET /api/health`.
-2. **Protected API router:** has the access check as a router-wide dependency. It is empty in this change.
+1. **Public:** `GET /api/health`, added with `public=True`. It is the only such caller, and it matches `PUBLIC_ROUTES`.
+2. **Protected:** the routers in `extra_protected_routers`, added with the default `public=False`. The list is empty in production in this change.
+
+Why not `include_router`: this FastAPI keeps an included router as one hidden entry in `app.routes`, so the coverage test (decision 6) can't look inside it to check each route. `add_routes` puts every route in `app.routes` itself. `add_api_route` does not accept `callbacks` or `strict_content_type`, so `add_routes` does not copy those two.
 
 Paths that no route matches get FastAPI's default answer, 404 `{"detail": "Not Found"}`. The e2e tests start it with `uvicorn app.main:create_app --factory`.
 
