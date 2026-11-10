@@ -2,7 +2,7 @@
 
 > Drafted by the architect agent in Phase 1.2 (`/opsx:explore`) and approved by the user in a PR. The decisions are in [`adr/`](adr/); this file describes the shape that results from them.
 
-**Status:** accepted in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md). Nothing is built yet. The **walking skeleton** (the first, smallest change that runs end to end: an empty app, the gates, CI and the Docker image) is the first change that builds this shape.
+**Status:** accepted in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md). Nothing is built yet. The **walking skeleton** (the first, smallest change that runs end to end: an empty backend and UI, the health check, the access check, the API contract, the gates and CI) is the first change that builds this shape. The launcher, serving the UI from the backend and the Docker image follow in their own changes.
 
 Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, preview image, Viewer, index, indexer, indexing run, queue, task, app data and sample library mean what the [vision's glossary](vision.md#glossary) says. This file also uses **batch** for a group of tasks in the queue. An indexing run is a batch of kind `indexing`.
 
@@ -99,6 +99,8 @@ frontend/                   React + TypeScript (Vite), an npm project
 openapi.json                generated API contract, committed
 sample-library/             drives with sample media files for development mode and tests
 scripts/check.sh            all gates
+scripts/setup.sh            installs the locked dependencies
+scripts/contract.sh         regenerates openapi.json and the UI types
 scripts/dev.sh              development mode
 Dockerfile
 docker-compose.example.yml
@@ -249,10 +251,10 @@ See [ADR-0005](adr/0005-process-model-launcher-web-workers.md) and [ADR-0007](ad
 - **One command everywhere:** `pi-gallery run` (the launcher) is what the container starts. It is also what development mode runs on the Mac. In the container it runs as the main process (PID 1, using the exec form in the Dockerfile), so it receives the stop signal from `docker stop`. It passes the signal on to its processes and waits for them to finish.
 - **Configuration:** environment variables only (drives, passwords from M2, `INDEXER_WORKERS`, thumbnail format). Development values are written in `scripts/dev.sh`, not in a `.env` file. Real passwords exist only in the compose file on the Pi.
 - **Image:** the `Dockerfile` has several stages. A Node stage builds the UI. The final stage is `python:3.14-slim-trixie` (a fixed Debian version) with the backend installed by uv, ffmpeg from apt, and the built UI. Expected size: about 300-400 MB. FastAPI serves the API and the UI on one plain-HTTP port; HTTPS is handled by the reverse proxy. Images are published with version tags.
-- **ARM64 build:** in CI, using docker buildx with QEMU (which emulates ARM64 on a normal CI machine). Building on the Pi is the fallback. The walking skeleton decides whether a real ARM CI machine can replace QEMU.
+- **ARM64 build:** in CI, using docker buildx with QEMU (which emulates ARM64 on a normal CI machine). Building on the Pi is the fallback. The `docker-image` change decides whether a real ARM CI machine can replace QEMU.
 - **Install:** `docker-compose.example.yml` shows one service with the drive volumes, the app data volume, the environment variables and a restart policy. If the web process dies, the launcher exits and Docker's restart policy restarts the container.
 - **Resource limits on the Pi:** workers run with low CPU priority (nice) and with `VIPS_CONCURRENCY=1` each, so browsing stays fast during an indexing run. ionice (low disk priority) is set too, but it only works with the BFQ disk scheduler. So the real protection for the Pi's other services is a memory and CPU limit on the container (`mem_limit`, `cpus`), shown in `docker-compose.example.yml`.
-- **Development mode:** `scripts/dev.sh` runs the launcher (the web process, which reloads on code changes, and the workers) and the Vite dev server, which forwards `/api` to the backend. The drives are `sample-library/`, and app data is `.dev-data/` (ignored by git). The Mac needs uv, node and ffmpeg (from Homebrew).
+- **Development mode:** `scripts/dev.sh` runs the launcher (the web process, which reloads on code changes, and the workers) and the Vite dev server, which forwards `/api` to the backend. The drives are `sample-library/`, and app data is `.dev-data/` (ignored by git). The Mac needs uv, node and ffmpeg (from Homebrew). Until the `launcher` change, the UI is served by Vite and the backend by plain uvicorn.
 
 ## Testing strategy
 
@@ -266,13 +268,15 @@ See [ADR-0007](adr/0007-dev-mode-image-and-tests.md).
 | Image smoke test | CI job | the built image starts, the health check answers, one page loads | CI |
 | Performance | by hand | the vision's success criteria, measured on the reference Pi | by the user, at milestones |
 
-Gates in `scripts/check.sh`, once the walking skeleton connects them (changing `scripts/check.sh` and CI needs the user's request, as CLAUDE.md says):
+Gates in `scripts/check.sh` (changing `scripts/check.sh` and CI needs the user's request, as CLAUDE.md says). `scripts/setup.sh` installs the dependencies once; the gates never install anything.
 
-- **lint:** ruff for the backend; the frontend linter is chosen in the walking skeleton.
+- **lint:** ruff for the backend, Biome for the frontend.
 - **typecheck:** pyright strict for the backend, `tsc` for the frontend.
-- **test:** pytest and vitest; the walking skeleton decides where e2e tests run in the gates.
+- **test:** pytest and vitest.
+- **contract:** checks that `openapi.json` and the TypeScript types match the code, and fails if they differ from the committed files ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)). `scripts/contract.sh` regenerates both.
 - **spec:** `openspec validate --all --strict`.
-- **contract:** generates `openapi.json` and the TypeScript types again and fails if they differ from the committed files ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)). The walking skeleton decides which gate runs it.
+- **e2e:** Playwright in Chromium and WebKit. It starts two servers, so it is not part of `all`.
+- **fast** is lint and typecheck (after every edit). **all** is every gate except e2e (the stop hook). **full** is all plus e2e, and CI runs the same gates.
 
 Test names follow CLAUDE.md: `<capability>: WHEN … THEN …`.
 
@@ -284,9 +288,9 @@ These are left on purpose to the change that needs them. Each may get its own AD
 - **Video seeking** (HTTP range requests): check that Starlette/FastAPI supports it, in the video playback change.
 - **UI internals** (router, a grid that only renders what is on screen, data fetching): the M1 UI changes.
 - **UI component library:** the first UI change, with the dependency approved there. It must not need CSS-in-JS (see [Stack](#stack)). Candidates are Mantine (v7 and later use plain CSS), React Aria Components and Radix Primitives (both headless: behaviour and accessibility only, styled by our own CSS Modules). It is judged by its bundle size on phones and by its touch and keyboard support.
-- **ARM64 build in CI** (QEMU or a real ARM machine): the walking skeleton.
-- **Frontend lint and format tool, and where e2e tests and the contract check run in `scripts/check.sh`:** the walking skeleton.
-- **Health check and logs** (what `/api/health` checks, the log format and where logs go): the walking skeleton.
+- **ARM64 build in CI** (QEMU or a real ARM machine): the `docker-image` change.
+- **Logs** (the log format and where logs go): the `launcher` change.
+- **Compose health check** (how docker-compose uses `/api/health`): the `docker-image` change.
 - **Reading metadata** (date taken and other EXIF fields for photos, creation time for videos): the M1 indexer change chooses the library (pyvips's EXIF fields, exifread or ffprobe tags), and the dependency is approved there.
 - **The vision's [open questions](vision.md#open-questions)** (directory sorting, sessions, starting indexing twice, operations) stay with the changes named there.
 - **Starting indexing twice** (indexer change): if a second run may start while one is unfinished, a thumbnail task still waiting from the first run stays in the first run's batch, and the second run's progress doesn't count it ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Refusing a second run while one is unfinished, and showing the current run instead, avoids this. That is the suggested answer.

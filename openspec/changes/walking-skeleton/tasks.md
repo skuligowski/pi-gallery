@@ -17,33 +17,33 @@ All work happens on branch `change/walking-skeleton`, after PR #6 (`queue` → `
 - [x] 2.1 Write the pytest tests for `health-check` (2 backend scenarios) and `access-control` (5 scenarios) with the helpers from design.md, decision 6 (`extra_protected_routers`, overriding `require_caller`). Verify: `backend/.venv/bin/pytest` collects them and they fail, rather than erroring on collection. `scripts/check.sh fast` passes.
 - [x] 2.2 Write the pytest tests for `api-contract` (backend: up to date, out of date, missing file, repeatable, named schemas, only real routes, documentation paths). Verify: collected and failing. `scripts/check.sh fast` passes.
 - [x] 2.3 Write the vitest tests for `health-check` (request fails, error status, not a health response, pending) and `api-contract` (types up to date, out of date). Verify: `npm test` in `frontend/` runs them and they fail. `scripts/check.sh fast` passes.
-- [ ] 2.4 Write `playwright.config.ts` (design.md, decision 9) and the Playwright tests for `health-check` (backend is up, request fails, error status). Verify: `npx playwright test` runs them in Chromium and WebKit and they fail. `scripts/check.sh fast` passes.
+- [x] 2.4 Write `playwright.config.ts` (design.md, decision 9) and the Playwright tests for `health-check` (backend is up, request fails, error status). Verify: `npx playwright test` runs them in Chromium and WebKit and they fail. `scripts/check.sh fast` passes.
 - [x] 2.5 The user reads the `access-control` tests in full, and skims the rest. Verify: the user says yes in the conversation or on a draft PR.
 
 ## 3. Health check and access check (implementer)
 
-- [ ] 3.1 Implement `Health` and `HealthStatus`, `require_caller`, `PUBLIC_ROUTES`, the public and protected routers and `create_app` (design.md, decisions 4 and 6). Verify: the `health-check` and `access-control` pytest tests pass.
+- [x] 3.1 Implement `Health` and `HealthStatus`, `require_caller`, `PUBLIC_ROUTES`, the public and protected routers and `create_app` (design.md, decisions 4 and 6). Verify: the `health-check` and `access-control` pytest tests pass.
 
 ## 4. Contract (implementer)
 
-- [ ] 4.1 Implement `python -m app.contract` with `--check` and `--path`, and generate `openapi.json` at the repository root. Verify: the backend `api-contract` tests pass, including the documentation-paths scenario.
-- [ ] 4.2 Generate `frontend/src/api/schema.d.ts`, and implement `frontend/scripts/check-api-types.mjs` and `scripts/contract.sh`. Verify: the vitest `api-contract` tests pass, and running `scripts/contract.sh` twice leaves `git status` clean.
+- [x] 4.1 Implement `python -m app.contract` with `--check` and `--path`, and generate `openapi.json` at the repository root. Verify: the backend `api-contract` tests pass, including the documentation-paths scenario.
+- [x] 4.2 Generate `frontend/src/api/schema.d.ts`, and implement `frontend/scripts/check-api-types.mjs` and `scripts/contract.sh`. Verify: the vitest `api-contract` tests pass, and running `scripts/contract.sh` twice leaves `git status` clean.
 
 ## 5. Start page (implementer)
 
-- [ ] 5.1 Implement `src/api/client.ts` (`getHealth()` with the runtime type guard), `pages/StartPage.tsx`, `components/BackendStatus/` with its `.module.less`, and `styles/`. Verify: the vitest `health-check` tests and the Playwright tests pass in Chromium and WebKit, and `npm run build` succeeds.
-- [ ] 5.2 Check by hand: start the backend with `backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000` and the UI with `npm run dev` in `frontend/`, and open the address Vite prints. Verify: the page shows "Backend connected (version 0.1.0)" (screenshot for the PR).
+- [x] 5.1 Implement `src/api/client.ts` (`getHealth()` with the runtime type guard), `pages/StartPage.tsx`, `components/BackendStatus/` with its `.module.less`, and `styles/`. Verify: the vitest `health-check` tests and the Playwright tests pass in Chromium and WebKit, and `npm run build` succeeds.
+- [x] 5.2 Check by hand: start the backend with `backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000` and the UI with `npm run dev` in `frontend/`, and open the address Vite prints. Verify: the page shows "Backend connected (version 0.1.0)" (screenshot for the PR).
 
 ## 6. The remaining gates and CI (implementer; changes to the gates and CI are requested by the user through this proposal)
 
-- [ ] 6.1 In `scripts/check.sh`, replace the `test` stub with the real commands, add the `contract` and `e2e` gates, extend `all` with `test` and `contract` (not `e2e`), and add `full` = `all` + `e2e` (design.md, decision 2). Verify: each gate passes on its own, `scripts/check.sh full` passes, and the output of `scripts/check.sh all` shows that no browser test ran.
-- [ ] 6.2 Prove the contract gate fails: add a field to `Health` without regenerating, run `scripts/check.sh contract`, then revert. Verify: it exits non-zero and names `openapi.json` and `scripts/contract.sh` (output for the PR).
+- [x] 6.1 In `scripts/check.sh`, replace the `test` stub with the real commands, add the `contract` and `e2e` gates, extend `all` with `test` and `contract` (not `e2e`), and add `full` = `all` + `e2e` (design.md, decision 2). Verify: each gate passes on its own, `scripts/check.sh full` passes, and the output of `scripts/check.sh all` shows that no browser test ran.
+- [x] 6.2 Prove the contract gate fails: add a field to `Health` without regenerating, run `scripts/check.sh contract`, then revert. Verify: it exits non-zero and names `openapi.json` and `scripts/contract.sh` (output for the PR).
 - [ ] 6.3 Add the `contract` and `e2e` steps and the Playwright report upload to `.github/workflows/ci.yml` (design.md, decision 10), with a comment tying its gate steps to `check.sh full`. Verify: CI is green on the pushed branch.
 
 ## 7. Docs (implementer)
 
-- [ ] 7.1 Update docs/architecture.md as listed in design.md, "Docs updated". Verify: `grep -n -i "walking skeleton" docs/architecture.md` leaves no line that assigns it the Docker image, ARM64, logs or a still-open gate decision.
-- [ ] 7.2 Update CLAUDE.md as listed in design.md, "Docs updated". Verify: every command in the Commands table that exists after this change runs as written.
+- [x] 7.1 Update docs/architecture.md as listed in design.md, "Docs updated". Verify: `grep -n -i "walking skeleton" docs/architecture.md` leaves no line that assigns it the Docker image, ARM64, logs or a still-open gate decision.
+- [x] 7.2 Update CLAUDE.md as listed in design.md, "Docs updated". Verify: every command in the Commands table that exists after this change runs as written.
 
 ## 8. Review and PR
 
