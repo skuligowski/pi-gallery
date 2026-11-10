@@ -47,17 +47,20 @@ Accepted risk: `app` is a generic top-level name. A dependency that ships its ow
 
 - **`fast`** stays `lint` + `typecheck`. It runs after every edit, so it must be fast and must not fail just because an edit is half done.
 - **`contract` is not in `fast`.** While a model is being edited, `openapi.json` is out of date until it is regenerated, and the after-edit hook would fail on every intermediate step.
-- **`all`** = `lint`, `typecheck`, `test`, `contract`, `spec`, `e2e`, cheapest first. CI and the stop hook run it.
+- **`all`** = `lint`, `typecheck`, `test`, `contract`, `spec`, cheapest first. The stop hook runs it. It does not include `e2e`.
+- **`full`** = `all` + `e2e`. CI runs these gates, and a change is done only when `full` passes locally too.
+- **Why e2e is not in `all`:** the stop hook runs `all` every time an agent stops, even after a question that changed nothing. With e2e in it, every stop would start two servers and two browsers. And two sessions stopping at the same time would fail on each other's ports (decision 9). The hook files don't change: they keep calling `check.sh all`.
 - **`check.sh` never installs or downloads anything.** It runs in the after-edit hook (120 s limit), which `.claude/settings.json` allows without asking. Installing there could leave `node_modules` half-deleted when the hook is killed, break a running Vite server, and run package install scripts without the permission prompt that installs normally get. Instead:
   - Backend commands use `uv run --frozen --no-sync --project backend`, which never syncs.
   - `scripts/setup.sh` writes the SHA-256 of `backend/uv.lock` to `backend/.venv/.setup-stamp`, and of `frontend/package-lock.json` to `frontend/node_modules/.setup-stamp`.
   - Before a gate runs, `check.sh` compares these stamps with the lock files. If a stamp is missing or different, it exits 1 with "Dependencies are not installed or are out of date: run scripts/setup.sh".
   - If Playwright reports missing browsers, the `e2e` gate prints the same instruction.
-- **CI and `all` must list the same gates.** CI runs one step per gate, so the failing gate is visible in the job list. A comment in both `check.sh` and `ci.yml` says the two lists must match, and the reviewer agent checks it.
+- **CI and `full` must list the same gates.** CI runs one step per gate, so the failing gate is visible in the job list. A comment in both `check.sh` and `ci.yml` says the two lists must match, and the reviewer agent checks it.
 
 Rejected:
 - Putting the contract checks inside `test`: a contract failure would look like a broken test and could tempt an agent to "fix the test".
-- Leaving e2e out of `all`: CLAUDE.md requires an e2e test for every user-facing scenario, and the Definition of Done says `all` is the full gate.
+- Keeping e2e in `all`: see above. The cost is that an agent can stop while an e2e test is red. CI still catches it, the Definition of Done names `full`, and task 8.1 runs it.
+- Changing the stop hook to call another target: it would mean editing `.claude/hooks/`. Leaving e2e out of `all` gives the same result without touching the hooks.
 - Running `npm ci` or `uv sync` inside `check.sh`: see above.
 
 ### 3. Biome for frontend lint and format
@@ -162,7 +165,7 @@ Following CLAUDE.md (`<capability>: WHEN … THEN …`):
 The gates are turned on in two steps:
 
 1. **Right after scaffolding (tasks, group 1):** `scripts/setup.sh`, the `lint` and `typecheck` gates with the stamp check, the toolchain setup in CI, and interface stubs for everything the tests import. A stub has the final signature and a body that raises `NotImplementedError` (backend) or throws or renders nothing (frontend).
-2. **After the implementation (tasks, group 6):** the `test`, `contract` and `e2e` gates, and `all` extended to run them.
+2. **After the implementation (tasks, group 6):** the `test`, `contract` and `e2e` gates, `all` extended with `test` and `contract`, and the new `full`.
 
 Why: the after-edit hook runs `check.sh fast`. With the fast gates on from the start, the tester and the implementer get ruff, pyright, Biome and `tsc` feedback on every edit. The stubs let the tests typecheck and fail on behaviour instead of on imports. The tests the user reviews in task 2.5 are already lint-clean and type-correct, so nobody has to touch them afterwards. The `test` gate stays a stub until the tests pass, so the stop hook doesn't block the tester while its tests are meant to fail.
 
@@ -181,14 +184,16 @@ Rejected:
   - Development mode notes that the UI is served by Vite and the backend by uvicorn until the `launcher` change.
 - **CLAUDE.md:**
   - The status line.
-  - The Commands table: setup (`scripts/setup.sh`), `contract`, `e2e`, regenerate the contract (`scripts/contract.sh`), and development mode (`scripts/dev.sh`, from the `launcher` change).
+  - The Commands table: setup (`scripts/setup.sh`), `contract`, `e2e`, `all` described as everything except e2e (the stop hook), `full` as everything (the CI gate), regenerate the contract (`scripts/contract.sh`), and development mode (`scripts/dev.sh`, from the `launcher` change).
   - The "until the walking skeleton lands" sentence is removed.
+  - The Definition of Done's first line names `scripts/check.sh full` in place of `all`.
   - `ci` is added to the Conventional Commit types.
 - **Accepted ADRs** are not edited. Their consequences that name the walking skeleton (for example ffmpeg in CI in ADR-0007) describe work that now happens in later changes. That's a matter of timing, not a contradiction.
 
 ## Risks / Trade-offs
 
-- [The e2e gate makes every stop slower, including for read-only agents (two servers, two browsers)] → One file of tests today, about 20–40 s. If `all` grows beyond about 2 minutes, a later change can move e2e out of the stop hook. That's the user's decision.
+- [An agent can stop while an e2e test is red, because the stop hook doesn't run e2e] → CI runs it on every push, the Definition of Done requires `check.sh full`, and task 8.1 runs it before the PR.
+- [The implementer's agent definition says to finish with `check.sh all`, not `full`] → Task 8.1 covers this change. Updating the agent definition is the user's call, because agents may not edit `.claude/`.
 - [On a machine without `scripts/setup.sh`, every agent stop is blocked three times by the stop hook] → The message names `scripts/setup.sh`, and CLAUDE.md lists it as the first command.
 - [`openapi.json` contains the app version, so every version bump changes it] → Accepted: a version bump is a deliberate commit, and `scripts/contract.sh` updates it.
 - [Each later module must be added to hatchling's `packages` list] → Forgetting it fails the first import in that change's tests, so it can't go unnoticed.
@@ -202,4 +207,4 @@ None: nothing exists yet. Rollback is reverting the PR.
 
 ## Open Questions
 
-- None that would change the specs or tasks. Whether `all` stays fast enough with e2e is watched at the sprint review.
+- None that would change the specs or tasks. How long `all` and `full` take is watched at the sprint review.

@@ -29,11 +29,11 @@ The playbook's walking skeleton (step 1.4: "app shell, CI, one e2e test, deploy"
 - `frontend/`: a Vite + React + TypeScript project in the layout of docs/architecture.md. It has one page that shows the app name and the backend's status. Styles are CSS Modules in LESS.
 - `scripts/setup.sh`: installs the locked dependencies (uv, npm), the Playwright browsers and pyright's runtime. `scripts/check.sh` never installs anything; when something is missing it fails and names this script.
 - `scripts/contract.sh`: regenerates `openapi.json` and the UI types in one step.
-- `scripts/check.sh`: replace the lint, typecheck and test stubs with real commands, and add `contract` and `e2e` gates (design.md, decision 2). **The user requests this gate change by approving this proposal.**
+- `scripts/check.sh`: replace the lint, typecheck and test stubs with real commands, and add `contract` and `e2e` gates and a `full` target (design.md, decision 2). `all` stays the stop hook's target and does not run e2e; `full` is `all` plus e2e. **The user requests this gate change by approving this proposal.**
 - `.github/workflows/ci.yml`: run `scripts/setup.sh` (uv, Python 3.14, Node 22 and caches are set up before it), then the same gates. **The user requests this CI change by approving this proposal.**
 - `.gitignore`: build output, virtual environments, `node_modules/`, test reports.
 - `docs/architecture.md`: remove the "Not decided yet" items this change settles, and correct the lines that still give the walking skeleton the Docker image, the ARM64 build and logs (design.md, "Docs updated").
-- `CLAUDE.md`: the status line, the Commands table (`contract`, `e2e`, `setup.sh`, `contract.sh`), and the sentence about stub gates. Add `ci` to the Conventional Commit types. **The user requests these edits by approving this proposal.**
+- `CLAUDE.md`: the status line, the Commands table (`contract`, `e2e`, `full`, `setup.sh`, `contract.sh`), the sentence about stub gates, and the Definition of Done's first line (`check.sh full` in place of `all`). Add `ci` to the Conventional Commit types. **The user requests these edits by approving this proposal.**
 
 ### Scope out
 
@@ -67,7 +67,7 @@ scripts/check.sh, scripts/setup.sh, scripts/contract.sh
 - New backend and UI projects that build and are checked by real gates.
 - New HTTP endpoint `GET /api/health`: the first entry in the public API contract.
 - New scripts `scripts/setup.sh` and `scripts/contract.sh`.
-- `scripts/check.sh`: real `lint`, `typecheck` and `test` gates, new `contract` and `e2e` gates; `all` runs all of them.
+- `scripts/check.sh`: real `lint`, `typecheck` and `test` gates, new `contract` and `e2e` gates; `all` runs everything except e2e, and the new `full` runs everything.
 - CI sets up the toolchains and runs the same gates.
 
 ## Capabilities
@@ -86,12 +86,12 @@ None (no specs exist yet).
 
 - **APIs:** adds `GET /api/health` to the public contract (`openapi.json`).
 - **Gates and CI:** `scripts/check.sh` and `.github/workflows/ci.yml` change. Local runs need `scripts/setup.sh` once (and again after dependency changes); `check.sh` says so when needed.
-- **Hooks:** the hook files don't change, but `check.sh fast` now runs ruff, pyright, Biome and `tsc` after every edit, and the stop hook's `check.sh all` now includes e2e tests.
+- **Hooks:** the hook files don't change, but `check.sh fast` now runs ruff, pyright, Biome and `tsc` after every edit, and the stop hook's `check.sh all` now runs real tests and the contract check. It does not run the e2e tests; those run in CI and with `check.sh full`.
 
 ## Validation
 
 - Every scenario in `specs/` has a test at the level named there (pytest unit or integration, vitest, Playwright e2e), and they all pass.
-- `scripts/check.sh all` passes in a fresh clone after `scripts/setup.sh`, and CI is green on the PR.
+- `scripts/check.sh full` passes in a fresh clone after `scripts/setup.sh`, and CI is green on the PR.
 - The contract gate is shown to fail when `openapi.json` is out of date (output in the PR).
 - By hand: the UI in the Vite dev server, with the backend on uvicorn, shows "Backend connected (version 0.1.0)" (screenshot in the PR).
 
