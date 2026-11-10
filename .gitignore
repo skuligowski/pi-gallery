@@ -12,3 +12,17 @@ secrets/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Backend
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Test reports
+playwright-report/
+test-results/
