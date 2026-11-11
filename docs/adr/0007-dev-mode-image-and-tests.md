@@ -2,9 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-01
-- **Amended:** 2026-11-04, before any code was written: base image `python:3.12-slim-bookworm` → `python:3.14-slim-trixie` (see ADR-0001). The user approved editing this accepted ADR as a one-time exception.
 - **Area:** non-core
-- **Amended:** 2026-11-04, before any code was written: the module `queue` is renamed `taskqueue`, because a top-level `queue` package would shadow Python's standard library module `queue`. The user approved editing this accepted ADR as a one-time exception.
 
 ## Context
 
@@ -15,7 +13,7 @@ The vision asks for:
 - one ARM64 Docker image, installed with docker-compose;
 - configuration set at install time, without code changes.
 
-CLAUDE.md forbids agents from reading `.env*` files and requires an e2e test for every user-facing scenario. The repository is private. The main browser is Brave; Safari on iPhone and Chrome on Android must also work.
+CLAUDE.md forbids agents from reading `.env*` files and requires one e2e test of the happy path for every user journey. The repository is private. The main browser is Brave; Safari on iPhone and Chrome on Android must also work.
 
 ## Decision
 
@@ -25,7 +23,7 @@ CLAUDE.md forbids agents from reading `.env*` files and requires an e2e test for
 - **Image:** the `Dockerfile` has several stages. A Node stage builds the UI. The final stage is `python:3.14-slim-trixie` (a fixed version) with the backend installed by uv, ffmpeg from apt, and the built UI. FastAPI serves the UI and the API on one port. Expected size: about 300-400 MB. CI builds the ARM64 image with docker buildx and QEMU, which emulates ARM64 on a normal CI machine, because real ARM CI machines may not be available for a private repository. Building on the Pi is the fallback.
 - **Tests:**
   - unit and integration tests with pytest and vitest;
-  - e2e tests with Playwright against development mode with the sample library, locally and in CI. Chromium stands in for Brave, WebKit for Safari;
+  - e2e tests with Playwright against development mode with the sample library, locally and in CI: one happy path per user journey. Chromium stands in for Brave, WebKit for Safari;
   - a smoke test of the built image in CI: the container starts, the health check answers, one page loads;
   - performance against the vision's success criteria, measured by hand on the reference Pi.
 

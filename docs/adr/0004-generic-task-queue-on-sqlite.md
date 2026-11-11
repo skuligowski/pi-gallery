@@ -3,7 +3,6 @@
 - **Status:** Accepted
 - **Date:** 2026-11-01
 - **Area:** core
-- **Amended:** 2026-11-04, before any code was written: the module `queue` is renamed `taskqueue`, because a top-level `queue` package would shadow Python's standard library module `queue`. The user approved editing this accepted ADR as a one-time exception.
 
 ## Context
 

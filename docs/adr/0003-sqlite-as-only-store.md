@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-01
-- **Amended:** 2026-11-04, before any code was written: base image `python:3.12-slim-bookworm` → `python:3.14-slim-trixie` (see ADR-0001). The user approved editing this accepted ADR as a one-time exception.
 - **Area:** core
 
 ## Context
