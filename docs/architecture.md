@@ -2,7 +2,7 @@
 
 > Drafted by the architect agent in Phase 1.2 (`/opsx:explore`) and approved by the user in a PR. The decisions are in [`adr/`](adr/); this file describes the shape that results from them.
 
-**Status:** accepted in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md). Nothing is built yet. The **walking skeleton** (the first, smallest change that runs end to end: an empty backend and UI, the health check, the access check, the API contract, the gates and CI) is the first change that builds this shape. The launcher, serving the UI from the backend and the Docker image follow in their own changes.
+**Status:** accepted in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md). The **walking skeleton** is built: an empty backend and UI, the health check, the access check, the API contract, the gates and CI. The launcher, serving the UI from the backend and the Docker image follow in their own changes.
 
 Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, preview image, Viewer, index, indexer, indexing run, queue, task, app data and sample library mean what the [vision's glossary](vision.md#glossary) says. This file also uses **batch** for a group of tasks in the queue. An indexing run is a batch of kind `indexing`.
 
