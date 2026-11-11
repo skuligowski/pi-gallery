@@ -43,9 +43,9 @@ The UI's start page SHALL show the heading "pi-gallery" and one backend status l
 #### Scenario: Backend answers with something that is not a health response
 - **WHEN** `/api/health` answers with status 200 but the body is not a JSON object with a `status` of `ok` and a string `version` (for example an HTML page from a misconfigured proxy)
 - **THEN** the page shows "Backend unreachable" and no version
-- **AND** the test is a unit test (vitest, `fetch` mocked)
+- **AND** the test is an e2e test (Playwright, the response replaced with an HTML page through `page.route`) and a unit test (vitest, `fetch` mocked)
 
 #### Scenario: Request still pending
 - **WHEN** the start page has loaded and the request to `/api/health` has not answered yet
 - **THEN** the page shows "Checking backend…"
-- **AND** the test is a unit test (vitest, `fetch` returning a promise that hasn't resolved)
+- **AND** the test is an e2e test (Playwright, the request held unanswered by `page.route`) and a unit test (vitest, `fetch` returning a promise that hasn't resolved)

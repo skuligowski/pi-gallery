@@ -51,7 +51,7 @@ Accepted risk: `app` is a generic top-level name. A dependency that ships its ow
 - **`full`** = `all` + `e2e`. CI runs these gates, and a change is done only when `full` passes locally too.
 - **Why e2e is not in `all`:** the stop hook runs `all` every time an agent stops, even after a question that changed nothing. With e2e in it, every stop would start two servers and two browsers. And two sessions stopping at the same time would fail on each other's ports (decision 9). The hook files don't change: they keep calling `check.sh all`.
 - **`check.sh` never installs or downloads anything.** It runs in the after-edit hook (120 s limit), which `.claude/settings.json` allows without asking. Installing there could leave `node_modules` half-deleted when the hook is killed, break a running Vite server, and run package install scripts without the permission prompt that installs normally get. Instead:
-  - Backend commands use `uv run --frozen --no-sync --project backend`, which never syncs.
+  - Backend commands use `uv run --frozen --no-sync --directory backend`, which never syncs. `--directory` also runs them inside `backend/`, so tools find their config there.
   - `scripts/setup.sh` writes the SHA-256 of `backend/uv.lock` to `backend/.venv/.setup-stamp`, and of `frontend/package-lock.json` to `frontend/node_modules/.setup-stamp`.
   - Before a gate runs, `check.sh` compares these stamps with the lock files. If a stamp is missing or different, it exits 1 with "Dependencies are not installed or are out of date: run scripts/setup.sh".
   - If Playwright reports missing browsers, the `e2e` gate prints the same instruction.
@@ -75,7 +75,7 @@ Accepted limitation: Biome doesn't lint LESS files. Vite's LESS compiler still f
 
 ### 4. App factory and routes
 
-`app.main.create_app() -> FastAPI` builds the app with `FastAPI(title="pi-gallery", docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. There is no protected router object. Routes are added to the app one by one through `add_routes(app, router, *, public=False)`, which copies every setting `app.add_api_route` accepts from each route. Routes are locked by default: `add_routes` adds `Depends(require_caller)` to every route unless the caller passes `public=True`.
+`app.main.create_app() -> FastAPI` builds the app with `FastAPI(title="pi-gallery", version=<the app version>, docs_url=None, redoc_url=None, openapi_url=None)`. The version is read once from package metadata when `app.health` is imported, and both the contract and the health route use it; `app.openapi()` still works for the contract script. There is no protected router object. Routes are added to the app one by one through `add_routes(app, router, *, public=False)`, which copies every setting `app.add_api_route` accepts from each route. Routes are locked by default: `add_routes` adds `Depends(require_caller)` to every route unless the caller passes `public=True`.
 
 1. **Public:** `GET /api/health`, added with `public=True`. It is the only such caller, and it matches `PUBLIC_ROUTES`.
 2. **Protected:** the routers in `extra_protected_routers`, added with the default `public=False`. The list is empty in production in this change.
@@ -90,13 +90,13 @@ The `ui-serving` change adds the `ui_dir` parameter, the UI route and the API no
 
 Nothing serves the built UI until the Docker image exists: development mode and the e2e tests get the UI from Vite. So this part, with its path-containment rules and 19 scenarios, is its own change (proposal, "Split"). The number is kept so the other decisions keep theirs.
 
-### 6. Access check: a dependency on the protected router
+### 6. Access check: a dependency on every route that isn't public
 
 `app.access.require_caller` is the one access check. In M1 it allows everyone; M2 replaces its body. Refusing raises `HTTPException(401, "Not authenticated")` without headers, so there is no `WWW-Authenticate` header.
 
 `app.access.PUBLIC_ROUTES` lists the public routes as (methods, path) pairs. In this change that is the health route only; the `ui-serving` change adds the API not-found route and the UI route.
 
-For tests, `create_app` takes `extra_protected_routers`, a list of routers to include under the protected router the same way production feature routers are. That's how the scenarios add a route.
+For tests, `create_app` takes `extra_protected_routers`, a list of routers whose routes are added through `add_routes` the same way production feature routers are, so each one gets the access check. That's how the scenarios add a route. `add_routes` raises a clear error for anything it cannot copy (a nested router, a mounted app, a router with its own start-up or shutdown hooks) instead of failing silently.
 
 The coverage test (spec: access-control) does two things:
 - **Behaviour:** it overrides `require_caller` with a refusing version through `app.dependency_overrides`, calls every route not in `PUBLIC_ROUTES` with sample path parameters, and asserts 401 and that no handler ran.

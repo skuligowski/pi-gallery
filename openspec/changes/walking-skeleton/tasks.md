@@ -22,7 +22,7 @@ All work happens on branch `change/walking-skeleton`, after PR #6 (`queue` → `
 
 ## 3. Health check and access check (implementer)
 
-- [x] 3.1 Implement `Health` and `HealthStatus`, `require_caller`, `PUBLIC_ROUTES`, the public and protected routers and `create_app` (design.md, decisions 4 and 6). Verify: the `health-check` and `access-control` pytest tests pass.
+- [x] 3.1 Implement `Health` and `HealthStatus`, `require_caller`, `PUBLIC_ROUTES`, the routes and `create_app` (design.md, decisions 4 and 6). Verify: the `health-check` and `access-control` pytest tests pass.
 
 ## 4. Contract (implementer)
 
@@ -38,7 +38,7 @@ All work happens on branch `change/walking-skeleton`, after PR #6 (`queue` → `
 
 - [x] 6.1 In `scripts/check.sh`, replace the `test` stub with the real commands, add the `contract` and `e2e` gates, extend `all` with `test` and `contract` (not `e2e`), and add `full` = `all` + `e2e` (design.md, decision 2). Verify: each gate passes on its own, `scripts/check.sh full` passes, and the output of `scripts/check.sh all` shows that no browser test ran.
 - [x] 6.2 Prove the contract gate fails: add a field to `Health` without regenerating, run `scripts/check.sh contract`, then revert. Verify: it exits non-zero and names `openapi.json` and `scripts/contract.sh` (output for the PR).
-- [ ] 6.3 Add the `contract` and `e2e` steps and the Playwright report upload to `.github/workflows/ci.yml` (design.md, decision 10), with a comment tying its gate steps to `check.sh full`. Verify: CI is green on the pushed branch.
+- [x] 6.3 Add the `contract` and `e2e` steps and the Playwright report upload to `.github/workflows/ci.yml` (design.md, decision 10), with a comment tying its gate steps to `check.sh full`. Verify: CI is green on the pushed branch.
 
 ## 7. Docs (implementer)
 
@@ -47,7 +47,7 @@ All work happens on branch `change/walking-skeleton`, after PR #6 (`queue` → `
 
 ## 8. Review and PR
 
-- [ ] 8.1 In a fresh clone of the pushed branch in a temporary directory, run `scripts/setup.sh` and then `scripts/check.sh full`. Verify: both pass.
+- [x] 8.1 In a fresh clone of the pushed branch in a temporary directory, run `scripts/setup.sh` and then `scripts/check.sh full`. Verify: both pass.
 - [ ] 8.2 Run `/opsx:verify`, `/code-review`, `/security-review` (focus: the access check) and the reviewer agent; fix what they find. Verify: no open findings, or each one answered in the PR.
 - [ ] 8.3 Open one PR from `change/walking-skeleton` with the template filled in: evidence per scenario (test name and result), the outputs from 1.6 and 6.2, and the screenshot from 5.2. Verify: CI is green on the PR.
 
