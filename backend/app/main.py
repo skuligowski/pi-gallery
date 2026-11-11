@@ -5,6 +5,7 @@ from fastapi.datastructures import DefaultPlaceholder
 from fastapi.routing import APIRoute
 
 from app.access import require_caller
+from app.health import APP_VERSION
 from app.health import router as health_router
 
 
@@ -14,9 +15,26 @@ def add_routes(app: FastAPI, router: APIRouter, *, public: bool = False) -> None
     single entry in app.routes, and the access-control test needs to see each route.
 
     callbacks and strict_content_type are not copied: add_api_route does not take
-    them."""
+    them.
+
+    Only plain API routes are copied. Nested routers and mounts raise a TypeError. A
+    router with its own lifespan, on_startup or on_shutdown handlers raises a
+    ValueError, because they would be dropped without a word."""
+    if (
+        type(router.lifespan_context) is not type(APIRouter().lifespan_context)
+        or router.on_startup
+        or router.on_shutdown
+    ):
+        raise ValueError(
+            "add_routes does not support routers with lifespan, on_startup or "
+            "on_shutdown handlers: they would be dropped"
+        )
     for route in router.routes:
-        assert isinstance(route, APIRoute)
+        if not isinstance(route, APIRoute):
+            raise TypeError(
+                f"add_routes copies only API routes; {route!r} is not one "
+                "(nested routers and mounts are not supported)"
+            )
         unique_id = route.generate_unique_id_function
         if isinstance(unique_id, DefaultPlaceholder):
             unique_id = unique_id.value
@@ -54,7 +72,13 @@ def add_routes(app: FastAPI, router: APIRouter, *, public: bool = False) -> None
 def create_app(
     extra_protected_routers: Sequence[APIRouter] = (),
 ) -> FastAPI:
-    app = FastAPI(title="pi-gallery", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="pi-gallery",
+        version=APP_VERSION,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
 
     # Public routes, listed in app.access.PUBLIC_ROUTES.
     add_routes(app, health_router, public=True)
