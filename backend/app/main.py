@@ -1,3 +1,4 @@
+import os
 from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -5,6 +6,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.access import require_caller
 from app.health import APP_VERSION
 from app.health import router as health_router
+from app.ui import UiFiles, UiMount
 
 
 def create_app(
@@ -26,4 +28,10 @@ def create_app(
     for router in extra_protected_routers:
         protected.include_router(router)
     app.include_router(protected)
+
+    # The built UI takes every path outside /api.
+    ui_dir = os.environ.get("PI_GALLERY_UI_DIR")
+    if ui_dir:
+        ui = UiFiles(directory=ui_dir, html=True)
+        app.router.routes.append(UiMount("/", app=ui))
     return app
