@@ -19,18 +19,20 @@ rules:
     - "Submit: branch change/<name>, Conventional Commits, one PR"
     - "Forbidden: paths, dependencies, schema and security constraints for this change"
     - "New dependencies: list each with justification, or state none"
-    - If the change cannot be done in one day, propose a split instead
+    - If the change cannot be done in one day, or needs more than 8 scenarios, propose a split instead
   specs:
-    - Cover the happy path, edge cases and failure modes with WHEN/THEN scenarios
-    - Every scenario must be testable; name the test level (unit, integration, e2e)
-    - Every user-facing scenario needs an e2e test
+    - At most 8 WHEN/THEN scenarios per change; if more are needed, split the change
+    - Write a scenario only for behaviour a user would notice or that protects data
+    - No scenarios for tooling, file formats or cases that cannot happen yet
+    - Every scenario must be testable; name one test level (unit, integration, e2e), the cheapest that proves it
+    - e2e covers one happy path per user journey; failure cases go to unit or integration tests
   design:
     - Name rejected alternatives and why
     - Reference the ADRs the design relies on; note if a new ADR is needed
   tasks:
     - Start with writing failing tests from the scenarios (tester), then implementation
     - Each task is small enough to finish and verify in under two hours
-    - End with running scripts/check.sh all, reviews, and opening the PR with evidence per scenario
+    - End with running scripts/check.sh full, /opsx:verify and /code-review, and opening the PR with evidence per scenario
 
 # Per-operation guidance (optional)
 operations:

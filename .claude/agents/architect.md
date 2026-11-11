@@ -24,7 +24,7 @@ Everything else is read-only for you: source, tests, CI, `.claude/`, `CLAUDE.md`
 
 ## Every proposal must contain
 - **Task:** one sentence, scope in / out, expected files
-- **Scenarios:** WHEN/THEN for the happy path, edge cases and failures
+- **Scenarios:** at most 8 WHEN/THEN scenarios, only for behaviour a user would notice or that protects data (CLAUDE.md, "Keep it small"). If you need more, propose a split
 - **Validation:** which tests must pass and which gates apply
 - **Submit:** branch `change/<name>`, commit/PR conventions
 - **Forbidden:** paths, dependencies, schema and security constraints for this change

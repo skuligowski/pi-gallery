@@ -69,7 +69,7 @@ openspec/
 
 - Build / test / lint / typecheck commands
 - Coding conventions
-- **Definition of Done:** tests green, types check, e2e test per scenario, spec archived, ADR if architecture changed, no new deps without approval
+- **Definition of Done:** tests green, types check, one e2e test per user journey, spec archived, ADR if architecture changed, no new deps without approval
 - **FORBIDDEN ACTIONS:** off-limits paths (`docs/adr/`, secrets, infra), schema/dependency changes without escalation, never push to `main`, never weaken or skip tests
 
 ### Hooks & permissions (`.claude/settings.json`)
@@ -124,14 +124,14 @@ Undocumented legacy behavior is the #1 source of rework — capture it in specs/
 | 2.3 | Claude Code | 🤖 tester      | Write failing tests from scenarios                                                                                                                  |
 | 2.4 | PR draft    | 👤 🚦          | **Skim tests** — do they really assert the scenarios? _(core only)_                                                                                 |
 | 2.5 | Claude Code | 🤖 implementer | `/opsx:apply` on branch `change/<name>`; hooks enforce lint/types/tests                                                                             |
-| 2.6 | Claude Code | 🤖 reviewer    | `/opsx:verify` + `/code-review` + `/security-review` → fix → open PR with evidence per scenario + screenshots                                       |
+| 2.6 | Claude Code | 🤖 reviewer    | `/opsx:verify` + `/code-review` (`/security-review` only for access, files or user input) → fix bugs → open PR with evidence per scenario |
 | 2.7 | GitHub PR   | 👤 🚦          | CI green, check evidence, **click through the running app**. Merge, or comment → _"address comments on #N"_                                         |
 | 2.8 | Claude Code | 🤖             | `/opsx:archive` → specs reflect reality                                                                                                             |
 
 ### Proposal checklist (step 2.2)
 
 - [ ] **Task:** one clear statement, scope in / out, expected files
-- [ ] **Scenarios:** WHEN/THEN for happy path, edge cases, failures
+- [ ] **Scenarios:** at most 8 WHEN/THEN, only what a user would notice or what protects data
 - [ ] **Validation:** which tests must pass, which gates apply
 - [ ] **Submit:** branch / commit / PR conventions
 - [ ] **Forbidden:** paths, deps, schema, security constraints for this change

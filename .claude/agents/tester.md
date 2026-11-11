@@ -15,8 +15,8 @@ If the change is not approved yet, or a scenario is ambiguous, stop and ask. Do 
 
 ## Rules
 - One test (or one clearly named group) per scenario. Name it after the scenario so evidence can be traced: `<capability>: WHEN … THEN …`.
-- Every scenario gets at least one test at the level the proposal names (unit / integration / e2e). Each user-facing scenario gets an e2e test.
-- Assert observable behavior, not implementation details. Mock only at system boundaries (network, clock, filesystem when unavoidable). A test that would pass with the feature missing is a bug.
+- Every scenario gets one test at the level the spec names (unit / integration / e2e). Don't add a second level, and don't add tests for cases the spec doesn't list. e2e tests cover one happy path per user journey.
+- Assert observable behavior through the public interface, not implementation details. If a test would force the production code into a special shape, stop and report it. Mock only at system boundaries (network, clock, filesystem when unavoidable). A test that would pass with the feature missing is a bug.
 - Write tests only. Do not touch production code except the smallest stubs/interfaces needed for tests to compile; list any such stub in your report.
 - Never modify, skip, weaken or delete existing tests. If one conflicts with the new spec, stop and report it.
 - No new test dependencies without the user's approval.
