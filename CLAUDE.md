@@ -3,7 +3,7 @@
 One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
 Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
 
-**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. Nothing is built yet; the next change is the walking skeleton.
+**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. The walking skeleton is built: an empty backend and UI, the health check, the access check, the API contract and real gates. The next changes are `ui-serving`, `launcher` and `docker-image`.
 
 ## Commands
 
@@ -11,17 +11,21 @@ All gates go through one script. Hooks, CI and you run the same thing.
 
 | Purpose              | Command                       |
 | -------------------- | ----------------------------- |
+| Install dependencies (once, and after lock file changes) | `scripts/setup.sh` |
 | Lint                 | `scripts/check.sh lint`       |
 | Typecheck            | `scripts/check.sh typecheck`  |
 | Tests                | `scripts/check.sh test`       |
+| API contract check   | `scripts/check.sh contract`   |
 | Validate specs       | `scripts/check.sh spec`       |
+| End-to-end tests     | `scripts/check.sh e2e`        |
 | Lint + typecheck     | `scripts/check.sh fast`       |
-| Everything (CI gate) | `scripts/check.sh all`        |
-| Development mode     | `scripts/dev.sh` (from the walking skeleton, ADR-0007) |
+| Everything except e2e (the stop hook) | `scripts/check.sh all` |
+| Everything (CI gate) | `scripts/check.sh full`       |
+| Regenerate `openapi.json` and the UI types | `scripts/contract.sh` |
+| Development mode     | `scripts/dev.sh` (from the `launcher` change, ADR-0007) |
 | Run (container)      | `pi-gallery run` (the launcher, ADR-0005) |
 
-Until the walking skeleton lands, lint/typecheck/test are stubs that print "not configured" and pass.
-Wiring them to real tools is part of the walking-skeleton change.
+The gates never install anything. When dependencies are missing or out of date they fail and name `scripts/setup.sh`.
 
 Hooks (`.claude/settings.json`): after every edit `check.sh fast` runs; on stop `check.sh all` runs and blocks
 finishing while red.
@@ -40,19 +44,20 @@ No parallel agents until the loop is stable (around Sprint 3).
 ## Conventions
 
 - Branch per change: `change/<name>`, where `<name>` matches `openspec/changes/<name>/`.
-- Conventional Commits: `feat(scope): …`, `fix(scope): …`, `test(scope): …`, `chore: …`, `docs: …`.
+- Conventional Commits: `feat(scope): …`, `fix(scope): …`, `test(scope): …`, `chore: …`, `docs: …`, `ci: …`.
 - One change = one PR = ≤1 day of work. Bigger work is split before it starts.
 - Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
 - Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
 - Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
 - API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
+- Write for a human reader, in replies, proposals, designs and PRs: plain words, short sentences, few of them. Explain how something works as numbered steps, then the catch, then the suggestion. No jargon without explaining it.
 
 ## Definition of Done
 
 A change is done only when all of these hold:
 
-- [ ] `scripts/check.sh all` passes locally **and** CI is green on the PR
+- [ ] `scripts/check.sh full` passes locally **and** CI is green on the PR
 - [ ] Every WHEN/THEN scenario has a test that asserts it; every user-facing scenario has an e2e test
 - [ ] Every task in `tasks.md` is checked off
 - [ ] Diff stays within the proposal's scope

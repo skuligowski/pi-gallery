@@ -1,0 +1,35 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const backendUrl = "http://127.0.0.1:18000";
+const uiUrl = "http://127.0.0.1:15173";
+const gracefulShutdown = { signal: "SIGTERM", timeout: 5000 } as const;
+
+export default defineConfig({
+  testDir: "e2e",
+  // Named *.e2e.ts so vitest does not pick the files up.
+  testMatch: "**/*.e2e.ts",
+  // A stray test.only must fail the run, locally and in CI.
+  forbidOnly: true,
+  reporter: [["list"], ["html", { open: "never" }]],
+  use: { baseURL: uiUrl },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+  webServer: [
+    {
+      command:
+        "../backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18000",
+      url: `${backendUrl}/api/health`,
+      reuseExistingServer: false,
+      gracefulShutdown,
+    },
+    {
+      command: "npm run dev -- --host 127.0.0.1 --port 15173 --strictPort",
+      url: `${uiUrl}/`,
+      env: { PI_GALLERY_API_URL: backendUrl },
+      reuseExistingServer: false,
+      gracefulShutdown,
+    },
+  ],
+});

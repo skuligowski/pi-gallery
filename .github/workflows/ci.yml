@@ -21,20 +21,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install OpenSpec
         run: npm install -g @fission-ai/openspec@1.16.0
 
-      # Add stack setup (toolchain, dependency install, caching) here once ADR-0001 is accepted.
+      - name: Set up dependencies
+        run: scripts/setup.sh
 
+      # One step per gate, so the failing gate shows in the job list.
+      # These steps must match `scripts/check.sh full`.
       - name: Lint
         run: scripts/check.sh lint
       - name: Typecheck
         run: scripts/check.sh typecheck
       - name: Test
         run: scripts/check.sh test
+      - name: Contract
+        run: scripts/check.sh contract
       - name: Validate specs
         run: scripts/check.sh spec
+      - name: End-to-end tests
+        run: scripts/check.sh e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
