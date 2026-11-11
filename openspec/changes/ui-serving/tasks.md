@@ -16,7 +16,7 @@ All work happens on branch `change/ui-serving`.
 
 - [x] 3.1 Check by hand: build the UI, start the backend with `PI_GALLERY_UI_DIR=frontend/dist`, open `/` and `/library/x`. Verify: both show "Backend connected (version 0.1.0)"; a screenshot goes into the PR.
 - [x] 3.2 Run `scripts/check.sh full`, `/opsx:verify`, `/code-review` and `/security-review` (the change serves files from disk). Fix what is a bug today; list the rest under "Later". Verify: `full` exits 0.
-- [ ] 3.3 Open one PR from `change/ui-serving` with evidence per scenario. Verify: CI is green on the PR.
+- [x] 3.3 Open one PR from `change/ui-serving` with evidence per scenario. Verify: CI is green on the PR.
 
 ## Workflow follow-up
 
