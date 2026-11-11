@@ -27,7 +27,7 @@ All work happens on branch `change/trim-skeleton`. The behaviour does not change
 ## 5. Review and PR
 
 - [x] 5.1 Run `scripts/check.sh full`, `/opsx:verify` and `/code-review`. Fix what is a bug today; list the rest under "Later". Verify: `full` exits 0.
-- [ ] 5.2 Open one PR from `change/trim-skeleton` with evidence per scenario and the output from 4.2. Verify: CI is green on the PR.
+- [x] 5.2 Open one PR from `change/trim-skeleton` with evidence per scenario and the output from 4.2. Verify: CI is green on the PR.
 
 ## Workflow follow-up
 
