@@ -59,12 +59,12 @@ The web process and the workers never talk to each other directly. They share on
 
 See [ADR-0001](adr/0001-backend-stack.md).
 
-- **Backend:** Python 3.14 and FastAPI, run by uvicorn as one process. Tools: uv (environments, dependencies, running), ruff (lint and format), pyright in strict mode (type checks), pytest (tests).
+- **Backend:** Python 3.14 and FastAPI, run by uvicorn as one process. Tools: uv (environments, dependencies, running), ruff (lint and format), pyright (type checks: strict for the code, standard for tests), pytest (tests).
 - **UI:** React and TypeScript, built with Vite and tested with vitest. In production, FastAPI serves the built UI as static files on the same port as the API.
 - **UI styles:** CSS Modules written in LESS (`*.module.less`). Vite supports both out of the box; only the `less` compiler is added as a development dependency. Styles belong to one component, so class names never collide. Shared variables (colours, spacing, breakpoints) live in global LESS files that the modules import. No CSS-in-JS.
 - **UI component library:** to be chosen in the first UI change (see [Not decided yet](#not-decided-yet)). It must work with CSS Modules and LESS and must not need a CSS-in-JS runtime, so a headless or CSS-based library fits best.
 - **URLs:** the API and every route that returns a file (thumbnails, preview images, originals, video) start with `/api`. This includes the health check, `/api/health`. Every other path returns the UI's `index.html`, and the UI's router handles addresses such as `/library/{dirId}/IMG.jpg` (and later `/album/{token}`). In development mode, the Vite dev server forwards the same `/api` paths to the backend.
-- **API contract:** code-first. FastAPI generates `openapi.json` from the Python code (Pydantic models and routes), and the file is committed. The UI's TypeScript types are generated from it with openapi-typescript. `scripts/check.sh` fails if either file is out of date. Every type used in the API is a named Pydantic model or Enum, so it appears once in the contract and becomes one named TypeScript type ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
+- **API contract:** code-first. FastAPI generates `openapi.json` from the Python code (Pydantic models and routes), and the file is committed. The UI's TypeScript types are generated from it with openapi-typescript. The `contract` gate in `scripts/check.sh` regenerates both files and fails if that changes either of them. Every type used in the API is a named Pydantic model or Enum, so it appears once in the contract and becomes one named TypeScript type ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
 - **Storage:** one SQLite file in app data ([ADR-0003](adr/0003-sqlite-as-only-store.md)).
 - **Background work:** our own small task queue on SQLite, without a queue library ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
 - **Media processing:** pyvips (the libvips library, installed with pyvips-binary) for photos, ffprobe and ffmpeg for videos. Output is WebP ([ADR-0006](adr/0006-image-and-video-processing.md)).
@@ -271,9 +271,9 @@ See [ADR-0007](adr/0007-dev-mode-image-and-tests.md).
 Gates in `scripts/check.sh` (changing `scripts/check.sh` and CI needs the user's request, as CLAUDE.md says). `scripts/setup.sh` installs the dependencies once; the gates never install anything.
 
 - **lint:** ruff for the backend, Biome for the frontend.
-- **typecheck:** pyright strict for the backend, `tsc` for the frontend.
+- **typecheck:** pyright for the backend (strict for the code, standard for tests), `tsc` for the frontend.
 - **test:** pytest and vitest.
-- **contract:** checks that `openapi.json` and the TypeScript types match the code, and fails if they differ from the committed files ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)). `scripts/contract.sh` regenerates both.
+- **contract:** regenerates `openapi.json` and the TypeScript types, and fails if that changes either file, which means it was out of date ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)). `scripts/contract.sh` regenerates both; commit the result.
 - **spec:** `openspec validate --all --strict`.
 - **e2e:** Playwright in Chromium and WebKit. It starts two servers, so it is not part of `all`.
 - **fast** is lint and typecheck (after every edit). **all** is every gate except e2e (the stop hook). **full** is all plus e2e, and CI runs the same gates.

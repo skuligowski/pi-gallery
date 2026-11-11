@@ -25,7 +25,7 @@ All gates go through one script. Hooks, CI and you run the same thing.
 | Development mode     | `scripts/dev.sh` (from the `launcher` change, ADR-0007) |
 | Run (container)      | `pi-gallery run` (the launcher, ADR-0005) |
 
-The gates never install anything. When dependencies are missing or out of date they fail and name `scripts/setup.sh`.
+The gates never install anything. When a gate fails because a tool or package is missing, run `scripts/setup.sh`.
 
 Hooks (`.claude/settings.json`): after every edit `check.sh fast` runs; on stop `check.sh all` runs and blocks
 finishing while red.
@@ -49,7 +49,7 @@ No parallel agents until the loop is stable (around Sprint 3).
 - A PR holds one change and nothing else: no drafts of other changes, no workflow or rule edits.
 - Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
-- Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
+- Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright, strict for the modules listed under `strict` in `pyproject.toml` (add each new module there) and standard for tests. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
 - Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
 - API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
 - Write for a human reader, in replies, proposals, designs and PRs: plain words, short sentences, few of them. Explain how something works as numbered steps, then the catch, then the suggestion. No jargon without explaining it.
