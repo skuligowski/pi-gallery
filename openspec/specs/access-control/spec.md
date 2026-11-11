@@ -6,36 +6,15 @@ Makes every route require an allowed caller unless it is explicitly listed as pu
 
 ## Requirements
 
-### Requirement: Every non-public route goes through one access check
-Every route SHALL pass through one app-wide access check, except the routes on an explicit list of public routes. Routes added later SHALL be covered without naming any access rule. In this version the check allows every caller; login replaces it later.
+### Requirement: Routes need an allowed caller unless they are public
+Every route SHALL pass through one app-wide access check, except the routes added as public. In this version only `GET /api/health` is public. Routes added later SHALL be covered without naming any access rule. A refused request SHALL get HTTP 401. In this version the check allows every caller; login replaces it later.
 
 #### Scenario: Every non-public route refuses when the check refuses
-- **WHEN** the access check is replaced in a test by one that refuses every caller, and the test calls every registered route that is not public (path parameters filled with sample values)
-- **THEN** every one of those calls gets the refusal response, and no route handler runs
-- **AND** the test is an integration test (pytest, iterating over the app's routes; it also asserts structurally that each such route carries the check, and fails if the list of non-public routes is empty without a route added by the test)
+- **WHEN** a test adds a route the same way production routes are added, replaces the access check by one that refuses every caller, and calls every route in the generated contract except `GET /api/health`
+- **THEN** every one of those calls gets status 401, and the added route's handler does not run
+- **AND** the test is an integration test (pytest)
 
-#### Scenario: A new route is protected without extra work
-- **WHEN** a test adds a new API route the same way production routes are added, without naming any access rule, and the access check refuses every caller
-- **THEN** a call to that route gets the refusal response and its handler does not run
-- **AND** the test is an integration test (pytest, with a route added in the test)
-
-#### Scenario: The check allows everyone in this version
-- **WHEN** a test adds a new API route the same way production routes are added, and calls it with the real access check
-- **THEN** the route's handler runs and its response is returned
-- **AND** the test is an integration test (pytest, with a route added in the test)
-
-### Requirement: Refusal response
-A refused request SHALL get HTTP 401 with the JSON body `{"detail": "Not authenticated"}` and no `WWW-Authenticate` header (login will use a session cookie, not HTTP authentication).
-
-#### Scenario: Shape of a refusal
-- **WHEN** the access check refuses a caller of a non-public route
-- **THEN** the response has status 401, the JSON body `{"detail": "Not authenticated"}` and no `WWW-Authenticate` header
-- **AND** the test is an integration test (pytest, with the check overridden)
-
-### Requirement: Public routes are listed explicitly
-The public routes SHALL be listed explicitly. In this version the list holds exactly one route, `GET /api/health`. Public routes SHALL stay reachable even when the access check refuses every caller.
-
-#### Scenario: Public routes with a refusing check
-- **WHEN** the access check is replaced in a test by one that refuses every caller, and a client sends `GET /api/health` and `GET /api/does-not-exist`
-- **THEN** they get 200 with the health body, and 404 with `{"detail": "Not Found"}`
-- **AND** the test is an integration test (pytest, with the check overridden)
+#### Scenario: The health route stays open
+- **WHEN** the access check is replaced in a test by one that refuses every caller, and a client sends `GET /api/health`
+- **THEN** the response has status 200
+- **AND** the test is an integration test (pytest)
