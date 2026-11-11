@@ -35,7 +35,7 @@ finishing while red.
 1. `/opsx:propose <name>` (architect) → user approves the proposal.
 2. tester agent writes failing tests from the WHEN/THEN scenarios → user skims them (core changes).
 3. `/opsx:apply` (implementer) on branch `change/<name>`.
-4. `/opsx:verify`, `/code-review`, `/security-review`, reviewer agent → fix → open PR with evidence per scenario.
+4. `/opsx:verify` and `/code-review` → fix what is a bug today → open PR with evidence per scenario. `/security-review` runs only when the change touches access, files on disk or user input. The reviewer agent runs only when the user asks.
 5. User merges → `/opsx:archive`.
 
 Agents: `architect` (plans, no code) · `tester` (tests only) · `implementer` (code within scope) · `reviewer` (read-only).
@@ -46,6 +46,7 @@ No parallel agents until the loop is stable (around Sprint 3).
 - Branch per change: `change/<name>`, where `<name>` matches `openspec/changes/<name>/`.
 - Conventional Commits: `feat(scope): …`, `fix(scope): …`, `test(scope): …`, `chore: …`, `docs: …`, `ci: …`.
 - One change = one PR = ≤1 day of work. Bigger work is split before it starts.
+- A PR holds one change and nothing else: no drafts of other changes, no workflow or rule edits.
 - Small modules with clear boundaries (see docs/architecture.md). Match the surrounding code's naming, structure and comment density.
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
 - Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright strict. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
@@ -53,12 +54,23 @@ No parallel agents until the loop is stable (around Sprint 3).
 - API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
 - Write for a human reader, in replies, proposals, designs and PRs: plain words, short sentences, few of them. Explain how something works as numbered steps, then the catch, then the suggestion. No jargon without explaining it.
 
+## Keep it small
+
+The user reviews every change. A change too big to hold in one's head is a failed change, even when it is green.
+
+- At most 8 scenarios per change, and about 400 changed lines (lock files and generated files don't count). More than that: split it.
+- A scenario describes behaviour a user would notice or that protects data. Tooling, file formats and cases that cannot happen yet get no scenario.
+- Build only what a scenario needs. No options, guards or error handling for a case that does not exist yet.
+- Test at the cheapest level that proves the scenario. e2e tests cover one happy path per user journey. Failure cases go to unit or integration tests.
+- Tests check behaviour through the public interface. If a test needs the production code to take a special shape, change the test.
+- From a review, fix only what is a bug today. List the rest in the PR under "Later" and leave the code alone.
+
 ## Definition of Done
 
 A change is done only when all of these hold:
 
 - [ ] `scripts/check.sh full` passes locally **and** CI is green on the PR
-- [ ] Every WHEN/THEN scenario has a test that asserts it; every user-facing scenario has an e2e test
+- [ ] Every WHEN/THEN scenario has a test that asserts it; every user journey has one e2e test of its happy path
 - [ ] Every task in `tasks.md` is checked off
 - [ ] Diff stays within the proposal's scope
 - [ ] No new dependencies unless approved in the proposal
