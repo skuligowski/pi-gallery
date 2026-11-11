@@ -7,7 +7,7 @@ Makes every route require an allowed caller unless it is explicitly listed as pu
 ## Requirements
 
 ### Requirement: Routes need an allowed caller unless they are public
-Every route SHALL pass through one app-wide access check, except the routes added as public. In this version only `GET /api/health` is public. Routes added later SHALL be covered without naming any access rule. A refused request SHALL get HTTP 401. In this version the check allows every caller; login replaces it later.
+Every route SHALL pass through one app-wide access check, except the routes added as public. In this version `GET /api/health` and the UI's files are public. Routes added later SHALL be covered without naming any access rule. A refused request SHALL get HTTP 401. In this version the check allows every caller; login replaces it later.
 
 #### Scenario: Every non-public route refuses when the check refuses
 - **WHEN** a test adds a route the same way production routes are added, replaces the access check by one that refuses every caller, and calls every route in the generated contract except `GET /api/health`
