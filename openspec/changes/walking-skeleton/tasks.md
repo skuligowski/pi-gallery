@@ -48,8 +48,8 @@ All work happens on branch `change/walking-skeleton`, after PR #6 (`queue` → `
 ## 8. Review and PR
 
 - [x] 8.1 In a fresh clone of the pushed branch in a temporary directory, run `scripts/setup.sh` and then `scripts/check.sh full`. Verify: both pass.
-- [ ] 8.2 Run `/opsx:verify`, `/code-review`, `/security-review` (focus: the access check) and the reviewer agent; fix what they find. Verify: no open findings, or each one answered in the PR.
-- [ ] 8.3 Open one PR from `change/walking-skeleton` with the template filled in: evidence per scenario (test name and result), the outputs from 1.6 and 6.2, and the screenshot from 5.2. Verify: CI is green on the PR.
+- [x] 8.2 Run `/opsx:verify`, `/code-review`, `/security-review` (focus: the access check) and the reviewer agent; fix what they find. Verify: no open findings, or each one answered in the PR.
+- [x] 8.3 Open one PR from `change/walking-skeleton` with the template filled in: evidence per scenario (test name and result), the outputs from 1.6 and 6.2, and the screenshot from 5.2. Verify: CI is green on the PR.
 
 ## Workflow follow-up
 
