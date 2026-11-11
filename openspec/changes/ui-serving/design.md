@@ -1,39 +1,68 @@
-# Design: ui-serving
+# Design
 
-> **Draft, not approved.** These decisions were written for `walking-skeleton` and moved here unchanged. The headings keep their old numbers. Check them against the code that `walking-skeleton` actually produced before using them.
+## Context
+
+See proposal.md for why. `create_app` adds the health router and one protected router with `include_router`. This design relies on ADR-0007 (the image holds the built UI and one backend process) and ADR-0002 (the UI is not part of the API contract). No new ADR is needed.
+
+## Goals / Non-Goals
+
+**Goals:** the backend serves the built UI with as little own code as possible, and can never serve a file outside the UI folder.
+
+**Non-Goals:** cache headers, checking the rest of the configuration, an e2e test against the built UI.
 
 ## Decisions
 
-### 4. App factory and route order (as designed before the split)
+### 1. Use Starlette's file server, with a fallback to `index.html`
 
-`app.main.create_app(ui_dir: Path | None = None) -> FastAPI` builds the app with `FastAPI(docs_url=None, redoc_url=None, openapi_url=None)`; `app.openapi()` still works for the contract script. Routes are registered in this order:
+1. `app/ui.py` holds one small class, `UiFiles`, built on Starlette's `StaticFiles`.
+2. `StaticFiles` finds the file for a request and refuses any path that leaves its folder. That includes `..` in the path and links that point outside.
+3. When it finds no file, it answers "not found". `UiFiles` catches that and answers with `index.html` instead.
+4. One exception keeps the "not found" answer: paths under `assets/`.
 
-1. **Public API router:** `GET /api/health`.
-2. **Protected API router:** has the access check as a router-wide dependency. It is empty in this change.
-3. **API not-found route:** `/api` and `/api/{rest:path}`, for all methods, public, left out of the contract. It answers 404 `{"detail": "Not Found"}`. Because it comes after the API routers, it only catches what they don't match.
-4. **UI route** (only when `ui_dir` is given): `/{path:path}`, `GET` and `HEAD`, public, left out of the contract. Because it accepts only `GET` and `HEAD`, Starlette answers other methods on its paths with 405.
+The file server accepts only GET and HEAD, which is all a browser needs to load the UI.
 
-`app.main.create_app_from_env()` is a no-argument factory for `uvicorn --factory`. It reads `PI_GALLERY_UI_DIR` and passes it on. Validating the rest of the configuration is the `launcher` change's job.
+Tried in a scratch script against this Starlette version (1.10.0), with a secret file next to the UI folder:
 
-`ui_dir` is resolved once when the app is created. A directory that doesn't exist or lacks `index.html` raises `ValueError` naming the directory (spec: ui-serving, "An unusable UI directory stops start-up").
-
-### 5. Serving UI files: reject anything that can't be safe, then resolve and check containment
-
-The UI route works on the raw request path (`request.scope["path"]`, which Starlette has already percent-decoded), not on the matched path parameter. It answers with `index.html` unless every step below passes:
-
-1. Strip exactly one leading `/`. Reject the path if what remains is empty, starts with `/` (an absolute path; `Path(root) / "/etc/passwd"` would be `/etc/passwd`), contains a NUL character, or has a `..` segment.
-2. `(ui_root / rel).resolve(strict=True)`, catching `OSError`, `ValueError` and `RuntimeError`. This follows symlinks, so a symlinked file or directory that leads outside resolves to a path outside.
-3. Accept only if the resolved path `is_relative_to(ui_root)` (the resolved root) and `is_file()`. Then send a `FileResponse`.
-
-Step 1 makes the common attacks cheap to reject and easy to read. Steps 2 and 3 are the real guarantee: even if step 1 missed a case, a path that resolves outside the root is never served.
-
-Testing (spec: ui-serving): httpx, which TestClient uses, removes `.` and `..` segments before sending. So the literal-`..` and absolute-path scenarios call the ASGI app directly with a hand-built HTTP scope. The test also asserts that the raw path still contains `..`, so it can't pass without exercising the check.
+| Request | Answer |
+|---|---|
+| `/`, `/library/abc123` | 200, `index.html` |
+| `/assets/app.js` | 200, the file |
+| `/assets/old.js` (missing) | 404 |
+| `/api/nope` | 404, JSON |
+| `/api/health` | 200, the health answer |
+| `/api/health/` | redirect to `/api/health`, as without the UI |
+| a POST-only API route called with GET | 405, as without the UI |
+| `/..%2fsecret.txt`, a raw `/assets/../../secret.txt` | 200, `index.html` |
+| `/assets/link.txt` (a link to the secret file) | 404 |
 
 Rejected:
-- Starlette's `StaticFiles(html=True)`: it serves `index.html` only for directories, so `/library/abc` would get 404.
-- `StaticFiles` plus a 404 handler that returns `index.html`: a 404 handler would also catch unknown `/api` paths.
-- Containment by string prefix (`str(path).startswith(str(root))`): `/ui-evil` starts with `/ui`.
+- Our own route that builds the file path and checks it in three steps. It is the kind of code that is easy to get wrong, and its tests needed hand-built raw requests.
+- `StaticFiles` plus an app-wide "not found" handler that returns `index.html`. That handler would also catch unknown `/api` paths.
+
+### 2. The UI is added last, and only when the setting is there
+
+1. `create_app` reads `PI_GALLERY_UI_DIR` from the environment.
+2. When it is set, `create_app` adds `UiFiles` for that folder at `/`, through a small class `UiMount` that never takes a path under `/api`. So every `/api` request is answered by the API router alone, exactly as without the UI: an unknown path gets a JSON 404, a wrong method gets 405.
+3. When it is not set, nothing is added.
+
+A folder that does not exist makes `StaticFiles` fail at start-up with an error that names the folder. We add no check of our own.
+
+Rejected: a second factory function (`create_app_from_env`) next to a `ui_dir` parameter. Two ways to start the app for one setting.
+
+### 3. Access: the UI's files are public
+
+The UI is added outside the protected router, so its files need no caller. That is wanted: the login page must load first.
+
+The access test finds routes in the generated contract. The UI is not in the contract, so the test does not see it. That is fine for this one case, because the UI serves only files from its own folder and never runs a handler of ours. Every API route still has to be in the contract.
+
+### 4. Tests
+
+All 5 scenarios are integration tests in pytest: a temporary UI folder, `PI_GALLERY_UI_DIR` set with pytest's `monkeypatch`, and FastAPI's `TestClient`.
+
+No e2e test is added. The existing one covers the journey "open the start page" through Vite. An e2e test against the built UI would need a UI build inside the gate. It comes with `docker-image`. Until then the by-hand check in the proposal covers it.
 
 ## Risks / Trade-offs
 
-- [The UI route is security-relevant (path traversal)] → Decision 5, scenarios that send raw paths, user review of those tests in full, and `/security-review` on the PR.
+- [We trust Starlette to keep requests inside the folder] → scenario "A path that leads outside the UI folder" tests it with our own setup, and `/security-review` runs on the PR because the change serves files from disk.
+- [A UI address that starts with `assets/` or `api/` would get 404] → the UI has no such addresses (docs/architecture.md, "URLs").
+- [`index.html` gets no cache headers yet] → listed as out of scope. It matters first when the image is used from a phone.
