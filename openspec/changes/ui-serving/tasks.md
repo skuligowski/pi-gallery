@@ -1,12 +1,23 @@
 # Tasks
 
-> **Draft.** Written by `/opsx:propose ui-serving`. The points below come from the old `walking-skeleton` tasks.
+All work happens on branch `change/ui-serving`.
 
-## 1. Failing tests from the scenarios (tester)
+## 1. Failing tests (tester)
 
-- [ ] 1.1 Write the pytest tests for `ui-serving` (19 scenarios, 2 of them unit). The literal-`..` and absolute-path scenarios call the ASGI app with a hand-built scope and assert the raw path reached the app (design.md, decision 5).
-- [ ] 1.2 The user reads the `ui-serving` tests in full.
+- [x] 1.1 Write `backend/tests/integration/test_ui_serving.py` with one test per scenario of the `ui-serving` spec (5 tests), set up as in design.md, decision 4. Verify: `scripts/check.sh test` shows the 5 new tests failing and the 3 old ones passing.
+- [x] 1.2 The user reads the test for "A path that leads outside the UI folder" in full. Verify: the user says yes in the conversation.
 
-## 2. UI serving (implementer)
+## 2. Code (implementer)
 
-- [ ] 2.1 Implement the UI route and the containment steps (design.md, decision 5), the API not-found route, the `ui_dir` validation and `create_app_from_env`.
+- [x] 2.1 Add `backend/app/ui.py` with `UiFiles` (design.md, decision 1) and add it in `create_app` when `PI_GALLERY_UI_DIR` is set (decision 2). Verify: `scripts/check.sh all` passes with 8 pytest tests, and `openapi.json` is unchanged.
+- [x] 2.2 Update the "URLs" sentence in `docs/architecture.md`: files of the UI are served, and a missing file under `/assets/` gets 404. Verify: the sentence matches the spec.
+
+## 3. Review and PR
+
+- [x] 3.1 Check by hand: build the UI, start the backend with `PI_GALLERY_UI_DIR=frontend/dist`, open `/` and `/library/x`. Verify: both show "Backend connected (version 0.1.0)"; a screenshot goes into the PR.
+- [x] 3.2 Run `scripts/check.sh full`, `/opsx:verify`, `/code-review` and `/security-review` (the change serves files from disk). Fix what is a bug today; list the rest under "Later". Verify: `full` exits 0.
+- [ ] 3.3 Open one PR from `change/ui-serving` with evidence per scenario. Verify: CI is green on the PR.
+
+## Workflow follow-up
+
+- After the user merges the PR: `/opsx:archive ui-serving`.

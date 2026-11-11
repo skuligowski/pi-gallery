@@ -1,32 +1,68 @@
 # Proposal: ui-serving
 
-> **Draft, not approved.** This material was moved out of `walking-skeleton` to keep that change within one day. Finish it with `/opsx:propose ui-serving` (scope, files, validation, forbidden list, tasks) before anyone implements it.
-
-**Area:** non-core, with one security rule that gets core-level review: path containment when serving UI files. The user reads those tests in full.
+**Area:** non-core, with one part that protects data: files outside the UI folder must never be served. The user reads that test in full.
 
 ## Why
 
-After `walking-skeleton`, the UI is served only by the Vite dev server. The Docker image has no Vite: the backend must serve the built UI on the same port as the API (docs/architecture.md, "URLs"). Addresses such as `/library/{dirId}` must get `index.html`, so the UI's router can handle them, and no request may ever read a file outside the UI directory.
+Today only the Vite dev server serves the UI. The Docker image will have no Vite, so the backend must serve the built UI on the same port as the API (docs/architecture.md, "URLs"). This change adds that, so `docker-image` can use it.
 
 ## What Changes
 
-- `create_app` takes a UI directory. When it is given, every non-API `GET` and `HEAD` gets a file from that directory or its `index.html`.
-- A not-found route for unknown `/api` paths, so they get a JSON 404 and never the UI.
-- `create_app_from_env`, which reads `PI_GALLERY_UI_DIR`.
-- The public-route list gains the UI route and the API not-found route.
+**Task:** when the backend is given a folder with the built UI, it serves that folder next to the API.
+
+1. **Setting.** The backend reads the folder from the environment variable `PI_GALLERY_UI_DIR`. Without it, nothing changes: the backend serves only the API, as in development today.
+2. **UI files.** A request for a file in the folder gets that file.
+3. **UI addresses.** Any other address, such as `/library/abc123`, gets `index.html`, so the UI's own router can show the right page.
+4. **API stays API.** An unknown path under `/api` gets a JSON 404, never the UI.
+5. **Missing asset.** A missing file under `/assets/` gets 404, not `index.html`. Otherwise a phone with an old cached page would ask for an old script and get HTML.
+
+**Scope in:** the five points above, their tests, one sentence in docs/architecture.md.
+
+**Scope out:** cache headers, the Docker image, the launcher, any change to the UI itself, an e2e test against the built UI (it comes with `docker-image`, the first real user).
+
+### Expected files
+
+| File | Change |
+|---|---|
+| `backend/app/ui.py` | new, about 20 lines: the file server with the `index.html` fallback |
+| `backend/app/main.py` | adds the UI when `PI_GALLERY_UI_DIR` is set |
+| `backend/tests/integration/test_ui_serving.py` | new: 5 tests |
+| `docs/architecture.md` | the "URLs" sentence: files are served, and a missing asset gets 404 |
+
+### Validation
+
+- `scripts/check.sh full` passes locally and in CI.
+- Each of the 5 scenarios has one integration test.
+- Checked by hand once: build the UI, start the backend with `PI_GALLERY_UI_DIR=frontend/dist`, open `/` and `/library/x`, and see "Backend connected (version 0.1.0)". The result goes into the PR.
+
+### Submit
+
+Branch `change/ui-serving`, Conventional Commits, one PR.
+
+### Forbidden
+
+- No own code that builds file paths from the request. The framework's file server does that (design.md, decision 1).
+- No change to `openapi.json`: the UI is not part of the API contract.
+- No change to `.github/`, `.claude/`, `scripts/` or `docs/adr/`.
+- No change in `frontend/`.
+
+### New dependencies
+
+None. The file server is part of Starlette, which FastAPI already brings.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `ui-serving`: how the web process splits paths between the API and the UI, and how it serves the built UI without ever serving files outside it.
+- `ui-serving`: how the backend serves the built UI next to the API, without ever serving a file outside the UI folder.
 
 ### Modified Capabilities
 
-- `access-control`: the requirement "Public routes are listed explicitly" gains the API's not-found answer and the UI's files and `index.html`. Its scenario gains a built UI and the calls `GET /` and `GET /library/abc123`, which both get 200 with `index.html` while the check refuses every caller. The delta spec for this is still to be written.
+- `access-control`: the requirement "Routes need an allowed caller unless they are public" now names the UI's files as public too. Its two scenarios stay as they are.
 
-## Open points for the full proposal
+## Impact
 
-- Where it sits in the order: before `launcher` (which reads the UI directory from the environment) and before `docker-image` (the first user of the built UI).
-- A missing file under `/assets/` currently gets `index.html` with status 200. After an upgrade, a phone with a cached `index.html` would ask for an old script and get HTML. Decide whether such paths get 404, and which cache headers `index.html` and the hashed assets get.
-- By-hand check from the old task: build the UI, start the backend with `PI_GALLERY_UI_DIR=frontend/dist`, open `/library/x`, and see "Backend connected".
+- Backend: `app.main` and a new module `app.ui`. No API route, model or response changes.
+- Access: the UI's files are public on purpose. The login page must load before anyone has logged in.
+- Development and e2e: no change. They run without `PI_GALLERY_UI_DIR`.
+- Next changes: `launcher` and `docker-image` set `PI_GALLERY_UI_DIR`.
