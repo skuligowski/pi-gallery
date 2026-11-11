@@ -37,4 +37,41 @@ test.describe("health-check", () => {
     await expect(page.getByText("Backend unreachable")).toBeVisible();
     await expect(page.getByText(/version/i)).toHaveCount(0);
   });
+
+  test("WHEN /api/health answers with status 200 but the body is not a health response THEN the page shows 'Backend unreachable' and no version", async ({
+    page,
+  }) => {
+    await page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<html><body>Welcome to the proxy</body></html>",
+      }),
+    );
+
+    await page.goto("/");
+
+    await expect(page.getByText("Backend unreachable")).toBeVisible();
+    await expect(page.getByText(/version/i)).toHaveCount(0);
+  });
+
+  test("WHEN the start page has loaded and the request to /api/health has not answered yet THEN the page shows 'Checking backend…'", async ({
+    page,
+  }) => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/health", async (route) => {
+      await held;
+      await route.abort().catch(() => {});
+    });
+
+    await page.goto("/");
+
+    await expect(page.getByText("Checking backend…")).toBeVisible();
+    await expect(page.getByText("Backend unreachable")).toHaveCount(0);
+
+    release();
+  });
 });

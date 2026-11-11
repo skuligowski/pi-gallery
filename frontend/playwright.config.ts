@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: "e2e",
   // Named *.e2e.ts so vitest does not pick the files up.
   testMatch: "**/*.e2e.ts",
+  // A stray test.only must fail the run, locally and in CI.
+  forbidOnly: true,
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL: uiUrl },
   projects: [
