@@ -3,7 +3,7 @@
 One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
 Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
 
-**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. The walking skeleton is built: an empty backend and UI, the health check, the access check, the API contract and real gates. The next changes are `ui-serving`, `launcher` and `docker-image`.
+**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. The walking skeleton, `ui-serving`, `docker-image` and `launcher` are built. The next changes are the first M1 feature changes.
 
 ## Commands
 
