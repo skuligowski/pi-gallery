@@ -1,0 +1,28 @@
+# Build: docker build -t pi-gallery .
+
+# 1. The UI. Runs on the build machine's own platform: the built files work anywhere.
+FROM --platform=$BUILDPLATFORM node:22.23.5-slim AS ui
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# 2. The backend and its dependencies, installed into /app/.venv.
+FROM python:3.14.10-slim-trixie AS backend
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY backend/app ./app
+RUN uv sync --locked --no-dev --no-editable
+
+# 3. The image that runs: no uv, no Node, no build tools.
+FROM python:3.14.10-slim-trixie
+WORKDIR /app
+COPY --from=backend /app/.venv ./.venv
+COPY --from=ui /ui/dist ./ui
+ENV PI_GALLERY_UI_DIR=/app/ui
+EXPOSE 8000
+CMD ["/app/.venv/bin/uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
