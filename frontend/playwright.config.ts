@@ -18,8 +18,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command:
-        "../backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18000",
+      command: "../backend/.venv/bin/pi-gallery run",
+      env: { PI_GALLERY_HOST: "127.0.0.1", PI_GALLERY_PORT: "18000" },
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,
       gracefulShutdown,
