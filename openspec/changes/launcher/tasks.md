@@ -17,7 +17,7 @@ All work happens on branch `change/launcher`.
 
 - [x] 3.1 Check by hand: run `scripts/dev.sh`, open the Vite address, change a line in `backend/app`, then press Ctrl+C. Verify: the page shows "Backend connected (version 0.1.0)", the log shows the web process reloading, and Ctrl+C leaves no process behind.
 - [x] 3.2 Run `scripts/check.sh full`, `/opsx:verify` and `/code-review`. Fix what is a bug today; list the rest under "Later". Verify: `full` exits 0.
-- [ ] 3.3 Open one PR from `change/launcher` with evidence per scenario. Verify: both CI jobs, `check` and `image`, are green on the PR.
+- [x] 3.3 Open one PR from `change/launcher` with evidence per scenario. Verify: both CI jobs, `check` and `image`, are green on the PR.
 
 ## Workflow follow-up
 
