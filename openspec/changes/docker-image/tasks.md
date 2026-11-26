@@ -11,14 +11,14 @@ All work happens on branch `change/docker-image`. The scenarios are proven by th
 
 - [x] 2.1 Write `Dockerfile` (design.md, decision 1) and `.dockerignore` (keeps out `.git`, `.env*`, `secrets/`, `node_modules/`, `.venv/`, `frontend/dist/` and test reports). Pin each base image to a fixed version tag. Verify: `docker build -t pi-gallery .` passes on the Mac.
 - [x] 2.2 Write `docker-compose.example.yml` (design.md, decision 2). Verify: `scripts/image-smoke.sh` passes on the Mac.
-- [ ] 2.3 Add the CI job `image` to `.github/workflows/ci.yml` (design.md, decision 4). Verify: the job passes on the PR, and the log shows the image is `linux/arm64`.
+- [x] 2.3 Add the CI job `image` to `.github/workflows/ci.yml` (design.md, decision 4). Verify: the job passes on the PR, and the log shows the image is `linux/arm64`.
 - [x] 2.4 Update "Deployment" in `docs/architecture.md`: what the image holds today, port 8000, and how to build and start it. Verify: no sentence says the image holds something it does not.
 
 ## 3. Review and PR
 
 - [x] 3.1 Check by hand: open `http://localhost:8000/library/x` with the container running on the Mac. Verify: it shows "Backend connected (version 0.1.0)"; a screenshot goes into the PR.
 - [x] 3.2 Run `scripts/check.sh full`, `/opsx:verify` and `/code-review`. Fix what is a bug today; list the rest under "Later". Verify: `full` exits 0.
-- [ ] 3.3 Open one PR from `change/docker-image` with evidence per scenario. Verify: both CI jobs, `check` and `image`, are green on the PR.
+- [x] 3.3 Open one PR from `change/docker-image` with evidence per scenario. Verify: both CI jobs, `check` and `image`, are green on the PR.
 
 ## Workflow follow-up
 
