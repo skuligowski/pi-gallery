@@ -37,6 +37,14 @@ Reference playbook: you act as stakeholder/director, AI agents do the implementa
 
 Check the [OpenSpec README](https://github.com/Fission-AI/OpenSpec) for current syntax — command names have changed before.
 
+### Ponytail
+
+The [Ponytail core skill](.claude/skills/ponytail/SKILL.md) is installed in this repository for Claude Code and exposed to Codex through `.agents/skills/ponytail`. `CLAUDE.md` and `AGENTS.md` apply it to coding tasks at `full` level. Use `/ponytail` in Claude Code or `$ponytail` in Codex to invoke it explicitly; `lite`, `full`, `ultra` and `off` select the level for the session.
+
+Ponytail helps choose the smallest complete implementation inside an approved OpenSpec change. Proposal approval, tester-first work, scenario coverage, existing reviews, gates and user merges remain required. This is a core-skill installation; Ponytail's plugin hooks, dashboard and separate review/task-to-PR commands are not installed.
+
+Source: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail), pinned to `c01848810e995f356b91dfcf5d1d24fa8c5dda67` (MIT). Keep the upstream skill unchanged; project-specific integration rules belong in `CLAUDE.md`.
+
 ---
 
 ## Repo layout

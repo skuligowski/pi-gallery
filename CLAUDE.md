@@ -58,6 +58,8 @@ No parallel agents until the loop is stable (around Sprint 3).
 
 The user reviews every change. A change too big to hold in one's head is a failed change, even when it is green.
 
+For coding tasks, read and apply [Ponytail](.claude/skills/ponytail/SKILL.md) at `full` level by default. It guides implementation choices within the approved scope. This file and the OpenSpec workflow take precedence: keep proposal approval, tests before implementation, scenario coverage, quality gates and user-controlled merges. Ponytail's minimum-test guidance is a floor, not a replacement for the Definition of Done. If a smaller solution changes approved behaviour or scope, propose it before implementing it. Agent roles and the rule against parallel agents still apply.
+
 - At most 8 scenarios per change, and about 400 changed lines (lock files and generated files don't count). More than that: split it.
 - A scenario describes behaviour a user would notice or that protects data. Tooling, file formats and cases that cannot happen yet get no scenario.
 - Build only what a scenario needs. No options, guards or error handling for a case that does not exist yet.
