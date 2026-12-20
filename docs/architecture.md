@@ -2,58 +2,26 @@
 
 > Drafted by the architect agent in Phase 1.2 (`/opsx:explore`) and approved by the user in a PR. The decisions are in [`adr/`](adr/); this file describes the shape that results from them.
 
-**Status:** accepted in [ADR-0001](adr/0001-backend-stack.md) to [ADR-0007](adr/0007-dev-mode-image-and-tests.md). The **walking skeleton** is built: an empty backend and UI, the health check, the access check, the API contract, the gates and CI. The UI is served by the backend, the Docker image is built, and the launcher starts the web process. The indexer workers follow with the indexer change.
+**Status:** the walking skeleton, UI serving, Docker image and launcher are implemented. The sections below describe the proposed target from [ADR-0008](adr/0008-independent-web-and-indexer.md), for review before implementation. Today `pi-gallery run` still starts the launcher; the independent commands and Indexer do not exist yet. Current behavior remains in `openspec/specs/`.
 
-Terms such as drive, library, directory, `{dirId}`, media file, thumbnail, preview image, Viewer, index, indexer, indexing run, queue, task, app data and sample library mean what the [vision's glossary](vision.md#glossary) says. This file also uses **batch** for a group of tasks in the queue. An indexing run is a batch of kind `indexing`.
+Terms follow the [vision's glossary](vision.md#glossary), with one proposed clarification: an **indexing run** is a persisted batch of kind `indexing`, not the lifetime of an Indexer process. One process may handle many runs. The new interruption policy requires a later owner-approved update to the vision: interrupted tasks fail and need manual retry; untouched queued tasks continue automatically.
 
 ## How it runs
 
-```
-  browser (phone, laptop)
-      |  HTTPS
-      v
-  reverse proxy (nginx, Caddy, Traefik; not part of pi-gallery)
-      |  plain HTTP, one port, to the web process
-      v
-+----------------------------------------------------------------------+
-| pi-gallery container (one ARM64 image)                               |
-|                                                                      |
-|        +-----------------------------+                               |
-|        | launcher  (pi-gallery run)  |                               |
-|        | launcher, taskqueue, db     |                               |
-|        +-----------------------------+                               |
-|           | starts, watches, restarts                                |
-|           +------------------------+                                 |
-|           v                        v                                 |
-|   +-------------------+      +-------------------------+             |
-|   | web process       |      | indexer worker x N      |             |
-|   | FastAPI, uvicorn  |      | default N = 1, nice,    |             |
-|   | API + built UI    |      | libvips, ffmpeg         |             |
-|   | app, library,     |      | indexer, library,       |             |
-|   | media, taskqueue, |      | media, taskqueue, db    |             |
-|   | db                |      |                         |             |
-|   +-------------------+      +-------------------------+             |
-|      |           |              |                 |                  |
-|      |           | read/write   | read/write      |                  |
-|      |           v              v                 |                  |
-|      |    +--------------------------------+      |                  |
-|      |    | app data volume                |      |                  |
-|      |    |   SQLite (WAL): media,         |      |                  |
-|      |    |     directories, queue         |      |                  |
-|      |    |   thumbnails, preview images   |      |                  |
-|      |    |   installation secret          |      |                  |
-|      |    +--------------------------------+      |                  |
-|      | read                                       | read             |
-+------|--------------------------------------------|------------------+
-       v                                            v
-  +----------------------------------------------------------+
-  | drives (Docker volumes, never written by the app)        |
-  +----------------------------------------------------------+
+```text
+browser --> reverse proxy --> Web service
+                                  |
+                                  v
+                           SQLite + app data
+                                  ^
+                                  |
+                            Indexer service x N
+
+Web and Indexer read original drives through read-only mounts.
+Compose runs both services from one ARM64 image; default N = 1.
 ```
 
-The last lines of each process box name the backend modules that run in it (see [Modules and boundaries](#modules-and-boundaries)). Every process opens its own SQLite connection through `db`.
-
-The web process and the workers never talk to each other directly. They share only the SQLite database and the thumbnail and preview files in app data ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). The browser asks the API for queue progress about every 2 s. Workers with nothing to do check the queue for new tasks every 1-2 s.
+Web serves the API and built UI. Indexer claims queued work and processes one task at a time. Neither application starts, stops or monitors the other; neither requires the other to run. Communication uses SQLite and shared files only. Each process opens its own database connections. The browser polls progress about every 2 s; continuous Indexers sleep between idle checks.
 
 ## Stack
 
@@ -72,7 +40,7 @@ See [ADR-0001](adr/0001-backend-stack.md).
 
 ## Modules and boundaries
 
-Repository layout ([ADR-0007](adr/0007-dev-mode-image-and-tests.md)):
+Target layout ([ADR-0008](adr/0008-independent-web-and-indexer.md), updating ADR-0007):
 
 ```
 backend/                    uv project
@@ -82,7 +50,7 @@ backend/                    uv project
   taskqueue/                general-purpose task queue on SQLite
   db/                       SQLite connection setup, table creation, data-format version
   indexer/                  scan and thumbnail task handlers, photo and video processing
-  launcher/                 `pi-gallery run`: starts and watches the web process and the workers
+  cli/                      minimal command dispatch for Web and Indexer
 frontend/                   React + TypeScript (Vite), an npm project
   package.json              dependencies and scripts (dev, build, test, lint)
   vite.config.ts            build, dev server, forwarding /api to the backend
@@ -113,8 +81,8 @@ For each module: what it does, what it may use, and what it must not use.
   - add a task (ignored if a task with the same type and key is already waiting or running), claim, complete, fail, retry, statistics;
   - a registry that maps each task type to its handler function;
   - exclusive task types;
-  - resetting tasks on start;
-  - failing the task of a worker that died or took too long.
+  - attempt ownership, lease renewal and expiry-to-failed;
+  - selected manual retry of failed tasks in their original batches.
 
   It uses `db` only. It must not know about photos, drives, directories or any other module ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
 - **`library`:** the configured drives, live directory listings, path normalisation (writing every path the same way), safe path lookup (see [Safe file access](#safe-file-access)), calculating `{dirId}`, and the `directories` table. It uses the file system and `db` only. It must not use `app`, `media`, `indexer` or `taskqueue`.
@@ -125,13 +93,15 @@ For each module: what it does, what it may use, and what it must not use.
 
   It uses `taskqueue`, `library`, `media`, pyvips and ffmpeg. It must not use `app` (the HTTP code).
 - **`app`:** the web process. The HTTP API and its Pydantic models (the contract), access checks, directory listings read live from the drives and combined with the index, looking up `{dirId}`, serving thumbnails, preview images and (from M3) originals, starting an indexing run, reporting queue progress, and serving the built UI. It uses `library`, `media` and `taskqueue` (add tasks, statistics, retry). It must not do indexer work itself: no image processing in the web process.
-- **`launcher`:** today it starts the web process (uvicorn with the app) as a child process, passes a stop signal on to it and exits with code 0, and exits with a non-zero code when the web process dies. The rest of this entry is the target design: the workers are added by the indexer change. It will start one web process and `INDEXER_WORKERS` worker processes. When a worker crashes or takes too long, it marks the worker's running task failed (through the `taskqueue` module) and starts a new worker. It resets running tasks on start, stops everything cleanly on shutdown, and exits when the web process dies ([ADR-0005](adr/0005-process-model-launcher-web-workers.md)). It uses `taskqueue` and the start functions of `app` and `indexer`. It contains no gallery logic.
+- **`cli`:** parses arguments and dispatches to Web or Indexer. It has no supervision loop or business logic. Uvicorn owns Web startup, shutdown and development reload.
+- **`indexer/runs.py`:** shared enqueue and selected retry operations for Web and CLI. It imports `taskqueue`, not HTTP or processing implementations. This is the only Indexer module Web may import; package initialization must not load media processing.
 - **`frontend`:** the UI. It talks to the backend only through the HTTP API, using the types generated from `openapi.json`. It must not use anything in `backend/`, so it can be rewritten using only `openapi.json` ([ADR-0002](adr/0002-api-contract-code-first-openapi.md)).
 
 Dependencies point one way only:
 
 ```
 app, indexer  -->  library, media, taskqueue  -->  db
+app, cli      -->  indexer/runs             -->  taskqueue
 ```
 
 Never the other way. `library`, `media` and `taskqueue` don't use each other. The reviewer agent checks this on every change that touches `backend/db/`, `backend/library/`, `backend/media/` or `backend/taskqueue/`.
@@ -172,6 +142,8 @@ There is one SQLite file in app data. The `db` module opens it in WAL mode with 
 
 Rules for using the database:
 
+- Share the complete SQLite directory (including WAL/SHM) on a local filesystem suitable for SQLite locking. Every connection enables foreign keys and busy timeout. Use `synchronous=FULL` for committed-work durability; serialize first-use schema and installation-secret initialization.
+
 - Slow work (decoding and encoding images, running ffmpeg) never happens inside a transaction. Transactions are short.
 - Write transactions start with `BEGIN IMMEDIATE`. Without it, a transaction that first reads and then writes can fail at once when another process is writing, instead of waiting.
 - Routes that use SQLite or the drives are normal (sync) functions, not `async` ones. FastAPI runs them in separate threads, so a slow query or a slow USB drive never holds up other requests.
@@ -189,55 +161,41 @@ Rules for using the database:
   The `directories` table stores the path exactly as it is on disk, so the directory can be opened even when its name on disk isn't in NFC form.
 - **Reveals nothing.** Without the secret, nobody can calculate or guess the id from the path.
 - **Moved or renamed directory:** a new path gives a new `{dirId}`, so old links stop working, as the vision says.
-- **`directories` table.** An HMAC can't be turned back into the path, so the database keeps a `directories` table: one row per known directory, with its `{dirId}`, drive id and relative path. Browsing fills it: listing a directory calculates and stores the ids of its subdirectories. So every link a user could have copied works, even before the indexer has ever run. The scan task also fills it for every directory it walks. The web process may keep a copy of the table in memory. Rebuilding app data never deletes this table, so saved links keep working through upgrades.
+- **`directories` table.** An HMAC can't be turned back into the path, so the database keeps a `directories` table: one row per known directory, with its `{dirId}`, drive id and relative path. Browsing fills it: listing a directory calculates and stores the ids of its subdirectories. So every link a user could have copied works, even before the indexer has ever run. The scan task also fills it for every directory it walks. The web process may cache known directory rows but must query SQLite on a cache miss, since Indexer can add rows independently. Rebuilding app data never deletes this table, so saved links keep working through upgrades.
 
 ### Indexer queue
 
-The indexer's work is a queue stored in SQLite, so it survives restarts ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Starting an indexing run creates a batch of kind `indexing` and adds one **scan task** to the queue.
+Keep ADR-0004's separate `queue_batches` and `queue_tasks`, with the lifecycle and failure policy from [ADR-0008](adr/0008-independent-web-and-indexer.md):
 
-- **Scan task.** There is one per indexing run. It is an exclusive type, so two scan tasks never run at the same time.
-  - It walks all drives. It only lists directories and reads file sizes and modification times; it never opens media files.
-  - It fills the `directories` table.
-  - For each new or changed media file, it writes the index entry (size, modification time) and adds a **thumbnail task**.
-  - It removes the index entries, thumbnails and preview images of media files and directories that no longer exist.
-  - It commits after each directory, so its transactions stay short and browsing never has to wait for it.
-  - If a drive is unavailable (its root directory is missing or empty, while the index still has files for it), the scan skips it and deletes nothing for it.
-- **Thumbnail task:** reads the metadata into the index entry and creates the thumbnail and, for photos, the preview image. Unsupported media files end as **skipped**, not failed. Photos are judged by their format, videos by their codec (found with ffprobe).
-- **One batch per run:** the thumbnail tasks the scan adds join the scan's batch, so the progress view shows the whole indexing run, not only the scan. The scan task can be done while the run is still going: the run is finished when none of its tasks is waiting or running ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)).
-- **Order:** with one worker, thumbnail tasks start after the scan has finished. The scan should take minutes, not hours. From then on, the total number of thumbnail tasks is known.
-- **No duplicates:** every task has a key. The scan task always has the same key; a thumbnail task's key is its media file. Adding a task does nothing if a task with the same type and key is already waiting or running.
-- **Safe to repeat:** if a restart interrupts the scan, it starts again from the beginning. It skips files that are already in the index with the same size and modification time, and the task keys stop it from adding a second thumbnail task for the same file. So a restart only costs listing the directories again.
-- **Processing:** by default one worker handles one task at a time. `INDEXER_WORKERS` may be raised to 2 after the Pi spike, a short performance test on the Pi ([ADR-0005](adr/0005-process-model-launcher-web-workers.md), [ADR-0006](adr/0006-image-and-video-processing.md)).
-- **Failures:** if a task raises an error, it is marked failed, with the error as the reason.
-- **Worker died:** if a worker process dies (for example, a crash inside libvips, or the system stopping it because memory ran out), the launcher marks that worker's running task failed with the reason "worker stopped while processing this file". Then it starts a new worker.
-- **Task takes too long:** ffprobe and ffmpeg are always run with a time limit. On top of that, each task type can have a time limit: thumbnail tasks get a limit of some minutes (the exact value is set in the indexer change); the scan task has none. If a task runs longer than its limit, the launcher stops the worker, marks the task failed with the reason "processing took too long" and starts a new worker, the same as when a worker dies.
-- **Restarts:** on every start (reboot, power cut, upgrade), tasks that were still running are set back to waiting, not failed. Tasks that are done are never done again.
-- **Shutdown:** on a normal stop (`docker stop`, or Ctrl+C in development mode), the launcher stops all processes and does not treat them as dead workers. Their running tasks are set back to waiting on the next start.
-- **No automatic retries:** failed tasks stay failed until the admin retries them.
-
-How a worker claims its next task. It is a single SQL statement, and SQLite runs only one write at a time, so two workers can never claim the same task:
-
-```sql
-UPDATE queue_tasks
-SET status = 'running', owner = :worker
-WHERE id = (
-  SELECT id FROM queue_tasks
-  WHERE status = 'waiting' AND type IN (:types)
-  ORDER BY priority DESC, id
-  LIMIT 1
-)
-RETURNING id, type, payload;
+```text
+waiting --> running --> done
+                    --> skipped
+                    --> failed
+failed --selected manual retry--> waiting
 ```
 
-(Example only. The check for exclusive types and the exact columns are decided in the queue change.)
+- **Enqueue:** Web and CLI use the same operation. Concurrent requests atomically return the existing unfinished indexing run rather than creating another. Web remains usable without an Indexer; waiting tasks consume no dedicated process.
+- **Scan:** one exclusive scan task walks the configured drives, fills directories and records new or changed media. Recording discovery and enqueueing a thumbnail task happen in the same short transaction. Scan checkpoints verify ownership and renew the lease. Interrupted scans and unavailable drives authorize no deletions; reconciliation begins only after successful traversal and excludes unavailable drives.
+- **Thumbnail task:** extracts metadata and generates supported photo thumbnails/previews or video thumbnails. Unsupported formats are skipped. Processing uses bounded subprocesses; no expensive work runs in a database write transaction.
+- **Batches and duplicates:** child tasks join the scan's batch. Active tasks are unique by type and key. A batch finishes when no tasks are waiting or running, even if some failed. Scans never implicitly retry unchanged failed media. Retry reopens the original batch; reopening an older run is refused while another run is unfinished.
+- **Claim:** a short atomic database operation checks waiting state and exclusivity, assigns the Indexer's unique invocation identity, a fresh attempt ID and lease expiry. No valid active claim is assigned twice.
+- **Writes:** every effect checks running state, matching attempt and unexpired ownership in the same transaction. An old execution cannot renew using a newer claim's expiry, enqueue work, change the index or publish results. Expiry removes authority, not the process; obsolete scan reads may overlap a new authorized attempt.
+- **Failures:** processing exceptions, deadlines and deliberate interruptions fail with a reason. On shutdown, stop claiming, terminate/reap active processing and mark the owned unfinished task failed. Never reset running tasks to waiting on startup.
+- **Lost execution:** during startup and queue polling, Indexers mark expired running claims failed. If none are available, reconciliation waits. Power loss, forced termination and whole-process OOM may be indistinguishable; report execution loss rather than inventing a cause.
+- **Retry:** only an explicit selection of failed tasks returns to waiting. Completed and currently running tasks are unaffected. A fresh attempt ID is assigned at the next claim. There are no automatic retries or recovery counters.
+- **Progress:** show counts for all five states and all current running tasks. Totals can grow during scanning. With one Indexer the scan finishes before its thumbnail tasks run; multiple instances can process thumbnails during scanning.
+- **Limits:** media deadlines are shorter than their leases, including termination/publication allowance. A hung sole Indexer or uninterruptible filesystem operation may need manual intervention. Leases do not guarantee unattended recovery from every hang.
 
 ### Thumbnails and preview images
 
 - Thumbnails are square, cut from the centre and turned the right way up. Preview images are not cut and are sized for phone screens. Both are WebP files in the sRGB colour space ([ADR-0006](adr/0006-image-and-video-processing.md)). If the Pi spike shows that WebP encoding is too slow, JPEG is used instead; the format is one setting.
-- Each file is stored under a hash of its media file's drive id and relative path, with the variant and format in the file name, for example `thumbs/3f/a2/<hash>-thumb.webp`. The hash is of the path, not of the file's content: hashing the content would mean reading every video in full. The first characters of the hash are used as subdirectory names, so no single directory holds tens of thousands of files. The hash is internal: requests name the media file, not the stored file (see [Access control](#access-control)).
+- Each file is stored under a hash of its media file's drive id and relative path, with a unique attempt identifier, variant and format, for example `thumbs/3f/a2/<hash>-<attempt>-thumb.webp`. The hash is of the path, not of the file's content: hashing the content would mean reading every video in full. The first characters of the hash are used as subdirectory names, so no single directory holds tens of thousands of files. The hash is internal: requests name the media file, not the stored file (see [Access control](#access-control)).
+- Write temporary files on the destination filesystem, then atomically publish complete immutable outputs and flush them before committing references. Check source revision and ownership; update metadata, output references and task completion in one transaction. A crash before commit can leave unreferenced files for later cleanup; an obsolete attempt never overwrites newer output.
 - Only the indexer creates them. The web process serves them and never creates them from the originals while answering a request. They are deleted together with their media file's index entry.
 
 ### Upgrades
+
+- Both services use the same image version. Coordinate schema-changing upgrades with both stopped; do not perform rolling incompatible migrations. Serialize schema/version initialization, reject unsupported formats and never recreate established installation identity. Background regeneration preserves directory identities and does not automatically retry failed tasks.
 
 - Upgrading means pulling a new image version and restarting. There are no manual steps.
 - In the first version, all app data except the installation secret can be recreated from the drives and the secret. When a new version changes the data format (database layout, thumbnail format or size), it notices this from the data-format version in the database and rebuilds the data through the queue, in the background. The gallery stays usable meanwhile. Switching the thumbnail format works the same way. The `directories` table is kept during a rebuild.
@@ -246,16 +204,15 @@ RETURNING id, type, payload;
 
 ## Deployment
 
-See [ADR-0005](adr/0005-process-model-launcher-web-workers.md) and [ADR-0007](adr/0007-dev-mode-image-and-tests.md).
+See [ADR-0008](adr/0008-independent-web-and-indexer.md). These are target changes; the current image still runs the launcher.
 
-- **One command everywhere:** `pi-gallery run` (the launcher) is what the container starts. It is also what development mode and the e2e test run. In the container it runs as the main process (PID 1, using the exec form in the Dockerfile), so it receives the stop signal from `docker stop`. It passes the signal on to its processes and waits for them to finish.
-- **Configuration:** environment variables only. The launcher reads `PI_GALLERY_HOST` (default `0.0.0.0`), `PI_GALLERY_PORT` (default `8000`) and `PI_GALLERY_RELOAD` (`1` makes the web process reload on code changes). Later come drives, passwords from M2, `INDEXER_WORKERS` and the thumbnail format. Development values are written in `scripts/dev.sh`, not in a `.env` file. Real passwords exist only in the compose file on the Pi.
-- **Logs:** plain lines, no log format. The web process writes to the launcher's output, and the launcher adds one line for each event (start, stop asked for, web process ended), starting with `launcher:`. In the container, `docker logs` shows all of it.
-- **Image:** the `Dockerfile` has several stages. A Node stage builds the UI. The final stage is `python:3.14-slim-trixie` (a fixed Debian version) with the backend installed by uv, ffmpeg from apt, and the built UI. Expected size: about 300-400 MB. FastAPI serves the API and the UI on one plain-HTTP port, 8000; HTTPS is handled by the reverse proxy. Today the image holds the backend and the built UI (about 160 MB), and starts `pi-gallery run`; ffmpeg is added by the change that first uses it. The image is built with `docker build -t pi-gallery .`; publishing it with version tags comes later.
-- **ARM64 build:** the CI job `image` builds the ARM64 image with docker buildx and QEMU (which emulates ARM64 on a normal CI machine), then runs `scripts/image-smoke.sh` on it. The UI is built without emulation, because its output works on any platform. Building on the Pi is the fallback. If the job gets too slow, a real ARM CI machine replaces QEMU.
-- **Install:** `docker-compose.example.yml` shows one service with the port, a restart policy and a health check that asks `/api/health`, so `docker compose ps` shows whether the app answers. The drive volumes, the app data volume and the environment variables are added by the changes that need them. If the web process dies, the launcher exits and Docker's restart policy restarts the container.
-- **Resource limits on the Pi:** workers run with low CPU priority (nice) and with `VIPS_CONCURRENCY=1` each, so browsing stays fast during an indexing run. ionice (low disk priority) is set too, but it only works with the BFQ disk scheduler. So the real protection for the Pi's other services is a memory and CPU limit on the container (`mem_limit`, `cpus`), added to `docker-compose.example.yml` with the workers.
-- **Development mode:** `scripts/dev.sh` runs the launcher with reload (`PI_GALLERY_RELOAD=1`, so the web process restarts on code changes) and the Vite dev server, which forwards `/api` to the backend. Ctrl+C stops both. The e2e test starts the backend with `pi-gallery run` too. The workers will run under the launcher once the indexer change adds them. The drives will be `sample-library/` and app data `.dev-data/` (ignored by git) once the changes that add drives and app data exist. The Mac needs uv and node, and ffmpeg (from Homebrew) once the indexer needs it.
+- **Image:** retain one multi-stage Dockerfile, built UI and Python environment. Default entrypoint is `pi-gallery` with command `web`. Add media dependencies when processing needs them. Preserve ARM64 buildx/QEMU and the existing image smoke test.
+- **Compose:** independent `web` and `indexer` services share app data and identical read-only drive mounts. Web publishes port 8000 and owns the HTTP health check. Indexer defaults to `indexer run --watch`; no dependency on Web, fixed container name or published port. Use `init: true` and independent restart policies and resource limits.
+- **Operations:** `docker compose up -d` starts both; `up -d web` starts Web alone; `stop indexer` leaves Web running; `up -d --scale indexer=2` adds concurrency. With the Indexer service entrypoint ending in `pi-gallery indexer`, use `docker compose run --rm indexer run` for one-off work. Add the service only once a real handler exists.
+- **CLI:** `pi-gallery web`, `pi-gallery indexer enqueue`, `pi-gallery indexer run` (drain), `run --once`, `run --watch` and `retry <task-id> ...`. No claimable work is not proof the batch is finished. Watch sleeps when idle; once and watch are mutually exclusive.
+- **Development:** independently run `uv run pi-gallery web` and Indexer commands from `backend/`, and `npm run dev` from `frontend/`. Keep Web reload through Uvicorn, with Vite forwarding `/api`. Prefer simple scripts or VS Code tasks. Frontend development requires no Indexer.
+- **Configuration:** retain `PI_GALLERY_HOST`, `PI_GALLERY_PORT`, `PI_GALLERY_RELOAD` and `PI_GALLERY_UI_DIR`. Add shared drive/app-data settings with their features. No `INDEXER_WORKERS`; deployment controls instance count. Keep `VIPS_CONCURRENCY=1`, measure service limits and consider low CPU/I/O priority where supported.
+- **Logs and shutdown:** plain stdout/stderr with task and attempt identity for Indexer events. Stop claiming on termination; cancel processing and record interrupted failure before exiting. Keep cancellation shorter than the Compose grace period. Forced kills leave claims to expire. Validate direct Uvicorn's graceful signal exit status when replacing launcher-specific exit-code tests.
 
 ## Testing strategy
 
@@ -264,7 +221,7 @@ See [ADR-0007](adr/0007-dev-mode-image-and-tests.md).
 | Level | Tool | What it covers | Where it runs |
 | --- | --- | --- | --- |
 | Unit | pytest, vitest | logic without files or a database: `{dirId}` calculation, path normalisation, queue status changes, UI components and hooks | `check.sh test`, locally and in CI |
-| Integration | pytest | API routes with a temporary SQLite database and the sample library; the queue with real SQLite (claiming, no duplicates, reset on start, dead and slow workers, clean shutdown, exclusive types); safe file access (symlinks, names not in the listing); every route locked by default; indexer handlers with pyvips and ffmpeg on sample media files | `check.sh test`, locally and in CI |
+| Integration | pytest | API routes with a temporary SQLite database and the sample library; the queue with real SQLite (claiming, no duplicates, expiry-to-failed, selected retry, obsolete attempts, processing deadlines, interrupted shutdown, exclusive types); safe file access (symlinks, names not in the listing); every route locked by default; indexer handlers with pyvips and ffmpeg on sample media files | `check.sh test`, locally and in CI |
 | End-to-end (e2e) | Playwright (Chromium in place of Brave, WebKit in place of Safari) | every user-facing scenario, against development mode with the sample library | locally and in CI |
 | Image smoke test | CI job | the built image starts, the health check answers, one page loads | CI |
 | Performance | by hand | the vision's success criteria, measured on the reference Pi | by the user, at milestones |
@@ -290,5 +247,5 @@ These are left on purpose to the change that needs them. Each may get its own AD
 - **UI internals** (router, a grid that only renders what is on screen, data fetching): the M1 UI changes.
 - **UI component library:** the first UI change, with the dependency approved there. It must not need CSS-in-JS (see [Stack](#stack)). Candidates are Mantine (v7 and later use plain CSS), React Aria Components and Radix Primitives (both headless: behaviour and accessibility only, styled by our own CSS Modules). It is judged by its bundle size on phones and by its touch and keyboard support.
 - **Reading metadata** (date taken and other EXIF fields for photos, creation time for videos): the M1 indexer change chooses the library (pyvips's EXIF fields, exifread or ffprobe tags), and the dependency is approved there.
-- **The vision's [open questions](vision.md#open-questions)** (directory sorting, sessions, starting indexing twice, operations) stay with the changes named there.
-- **Starting indexing twice** (indexer change): if a second run may start while one is unfinished, a thumbnail task still waiting from the first run stays in the first run's batch, and the second run's progress doesn't count it ([ADR-0004](adr/0004-generic-task-queue-on-sqlite.md)). Refusing a second run while one is unfinished, and showing the current run instead, avoids this. That is the suggested answer.
+- **The vision's [open questions](vision.md#open-questions)** about directory sorting and sessions stay with their feature changes. Concurrent indexing starts are resolved below.
+- **Starting indexing twice:** atomically return the existing unfinished indexing run. Selected retries must not reopen an older batch while another run is unfinished (ADR-0008). The API and CLI response details belong to the indexing change.
