@@ -6,15 +6,15 @@ See proposal.md for scope. The current launcher starts only Uvicorn. All six exi
 
 ## Goals / Non-Goals
 
-Record the agreed target in ADR-0008 and architecture.md while keeping implemented behavior explicit. Do not implement the CLI, queue, subprocess helper or schema, and do not rewrite current capability specs as if they were delivered.
+Record the agreed target in ADR-0002 and architecture.md while keeping implemented behavior explicit. Do not implement the CLI, queue, subprocess helper or schema, and do not rewrite current capability specs as if they were delivered.
 
 ## Decisions
 
-- ADR-0008 is the decision record. It retains SQLite (ADR-0003), task/batch separation (ADR-0004) and media tools (ADR-0006), and replaces the process model (ADR-0005) and affected development assumptions (ADR-0007).
+- The ADRs cover stack, processes, API, database, queue, media and deployment, in that order. Each decision has one home; the architecture links to it.
 - Failed interruptions and selected manual retry replace automatic recovery. Keep five states and attempt ownership; no retry budget or automatic requeueing.
-- Preserve accepted ADR bodies; record precise supersession in the proposed ADR. Keep vision.md untouched and identify its automatic-resumption wording for the owner.
+- The user explicitly requested rewriting and renumbering all ADRs and removing the Launcher decision entirely. Keep decision dates and status distinctions, update references, and avoid historical replacement notes in the current design. Keep vision.md untouched and identify its automatic-resumption wording for the owner.
 - Avoid runtime spec deltas in this documentation change (`skip_specs: true`). Later changes introduce behavior and its integration scenarios together.
-- Rejected alternatives and execution details live in ADR-0008 rather than duplicating them here.
+- Rejected alternatives and execution details live in ADR-0002 rather than duplicating them here.
 
 ## Risks / Trade-offs
 
