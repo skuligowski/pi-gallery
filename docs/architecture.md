@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [OpenSpec](../openspec/specs/) describes implemented behavior.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image and Web startup command. **Target described below:** independent Web and Indexer, with SQLite and media indexing. These parts are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command and an Indexer greeting skeleton. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; SQLite, the queue and indexing work are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -27,7 +27,7 @@ One Docker image contains both applications. Compose starts separate services, w
 | Module | Responsibility |
 | --- | --- |
 | `app` | HTTP routes, access checks, serving UI and media |
-| `cli` | Parse commands and dispatch; no supervisor or business logic |
+| `main.py` | Parse commands and dispatch; no supervisor or business logic |
 | `indexer` | Queue execution, scanning and media processing |
 | `indexer/runs.py` | Shared enqueue/retry operations used by Web and CLI; no processing imports |
 | `library` | Drives, safe file lookup, directory IDs and the directory table |
@@ -105,7 +105,7 @@ Rebuild derived metadata and images through the queue while browsing remains usa
 
 ## Deployment
 
-These are target commands. Today Web starts with `pi-gallery run` or `scripts/dev.sh`; the independent commands are not implemented yet.
+Web runs with `pi-gallery web` or `scripts/dev.sh`. For now, `pi-gallery indexer` only prints `Hello indexer` and exits; the Indexer subcommands below remain planned. Run Vite separately with `npm --prefix frontend run dev`.
 
 | Command | Purpose |
 | --- | --- |

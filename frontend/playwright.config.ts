@@ -18,7 +18,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "../backend/.venv/bin/pi-gallery run",
+      command: "../backend/.venv/bin/pi-gallery web",
       env: { PI_GALLERY_HOST: "127.0.0.1", PI_GALLERY_PORT: "18000" },
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,

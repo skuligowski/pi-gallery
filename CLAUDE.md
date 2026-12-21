@@ -3,7 +3,7 @@
 One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
 Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
 
-**Status:** The architecture and ADRs describe the target; the independent Web/Indexer decision is still a draft. The walking skeleton, `ui-serving`, `docker-image` and `launcher` are built. The next changes are the first M1 feature changes.
+**Status:** The architecture and ADRs describe the target; the independent Web/Indexer decision is still a draft. The walking skeleton, `ui-serving`, `docker-image` and independent Web startup are built. The next changes are the first M1 feature changes.
 
 ## Commands
 
@@ -22,8 +22,8 @@ All gates go through one script. Hooks, CI and you run the same thing.
 | Everything except e2e (the stop hook) | `scripts/check.sh all` |
 | Everything (CI gate) | `scripts/check.sh full`       |
 | Regenerate `openapi.json` and the UI types | `scripts/contract.sh` |
-| Development mode     | `scripts/dev.sh` (from the `launcher` change, ADR-0007) |
-| Run (container)      | `pi-gallery run` (current implementation) |
+| Development mode     | `scripts/dev.sh` (Web); Vite: `npm --prefix frontend run dev` |
+| Run (container)      | `pi-gallery web` |
 
 The gates never install anything. When a gate fails because a tool or package is missing, run `scripts/setup.sh`.
 
