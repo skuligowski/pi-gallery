@@ -3,7 +3,7 @@
 One person directs, agents implement. The full playbook is [agentic_workflow.md](agentic_workflow.md).
 Product intent: [docs/vision.md](docs/vision.md) · Shape: [docs/architecture.md](docs/architecture.md) · Decisions: [docs/adr/](docs/adr/) · Current behavior: [openspec/specs/](openspec/specs/)
 
-**Status:** Phase 1 done: architecture accepted in ADR-0001 to ADR-0007. The walking skeleton, `ui-serving`, `docker-image` and `launcher` are built. The next changes are the first M1 feature changes.
+**Status:** The architecture and ADRs describe the target; the independent Web/Indexer decision is still a draft. The walking skeleton, `ui-serving`, `docker-image` and independent Web startup are built. The next changes are the first M1 feature changes.
 
 ## Commands
 
@@ -22,8 +22,8 @@ All gates go through one script. Hooks, CI and you run the same thing.
 | Everything except e2e (the stop hook) | `scripts/check.sh all` |
 | Everything (CI gate) | `scripts/check.sh full`       |
 | Regenerate `openapi.json` and the UI types | `scripts/contract.sh` |
-| Development mode     | `scripts/dev.sh` (from the `launcher` change, ADR-0007) |
-| Run (container)      | `pi-gallery run` (the launcher, ADR-0005) |
+| Development mode     | `scripts/dev.sh` (Web); Vite: `npm --prefix frontend run dev` |
+| Run (container)      | `pi-gallery web` |
 
 The gates never install anything. When a gate fails because a tool or package is missing, run `scripts/setup.sh`.
 
@@ -51,7 +51,7 @@ No parallel agents until the loop is stable (around Sprint 3).
 - Tests are named after the scenario they prove: `<capability>: WHEN … THEN …`.
 - Backend (`backend/`): Python 3.14, managed with uv; ruff for lint and format; pyright, strict for the modules listed under `strict` in `pyproject.toml` (add each new module there) and standard for tests. Module dependencies point one way only: `app, indexer → library, media, taskqueue → db` (docs/architecture.md).
 - Frontend (`frontend/`): React + TypeScript (Vite), tested with vitest. Styles are CSS Modules in LESS (`*.module.less`), no CSS-in-JS. Talks to the backend only through types generated from `openapi.json`.
-- API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0002).
+- API contract is code-first: change Pydantic models and routes, then regenerate and commit `openapi.json` and the TypeScript types (ADR-0003).
 - Write for a human reader, in replies, proposals, designs and PRs: plain words, short sentences, few of them. Explain how something works as numbered steps, then the catch, then the suggestion. No jargon without explaining it.
 
 ## Keep it small

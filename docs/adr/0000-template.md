@@ -1,27 +1,19 @@
-# ADR-NNNN: <decision title>
+# ADR-NNNN: <decision>
 
-- **Status:** Proposed | Accepted | Superseded by ADR-NNNN
+- **Status:** Proposed | Accepted
 - **Date:** YYYY-MM-DD
 - **Area:** core | non-core
 
-## Context
-
-<!-- The forces at play: requirements, constraints, what we know. -->
-
 ## Decision
 
-<!-- What we decided, stated in one or two sentences. -->
+What we chose.
 
-## Alternatives considered
+## Why
 
-<!-- Each option and why it was rejected. -->
+Why it fits this project better than the main alternative.
 
-## Consequences
+## Trade-offs
 
-<!-- What gets easier, what gets harder, what we now must do. -->
+The main cost, limitation or risk.
 
----
-
-Rules: one decision per file, numbered sequentially (`0001-choose-stack.md`). Agents may draft
-ADRs only with `Status: Proposed`; the user accepts them. An accepted ADR is never edited;
-write a new one that supersedes it.
+Keep it short. One decision per file. Link to details instead of repeating them.

@@ -1,8 +1,10 @@
 # Build the image:  docker build -t pi-gallery .
 # Start it:         docker compose -f docker-compose.example.yml up -d
 services:
-  pi-gallery:
+  web:
     image: pi-gallery
+    init: true
+    command: ["web"]
     ports: ["8000:8000"]
     restart: unless-stopped
     healthcheck:

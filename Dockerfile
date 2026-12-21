@@ -16,7 +16,8 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY backend/app ./app
-COPY backend/launcher ./launcher
+COPY backend/indexer ./indexer
+COPY backend/main.py ./main.py
 RUN uv sync --locked --no-dev --no-editable
 
 # 3. The image that runs: no uv, no Node, no build tools.
@@ -26,4 +27,5 @@ COPY --from=backend /app/.venv ./.venv
 COPY --from=ui /ui/dist ./ui
 ENV PI_GALLERY_UI_DIR=/app/ui
 EXPOSE 8000
-CMD ["/app/.venv/bin/pi-gallery", "run"]
+ENTRYPOINT ["/app/.venv/bin/pi-gallery"]
+CMD ["web"]
