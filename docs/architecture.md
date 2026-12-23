@@ -134,4 +134,4 @@ The most important integration checks are concurrent claims, selected retry, exp
 
 Choose details when their feature needs them: login/session design, video seeking, UI routing/component library/grid rendering, metadata extraction, thumbnail dimensions and quality, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
 
-The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. The implementation sequence is in the [OpenSpec design](../openspec/changes/independent-process-architecture/design.md).
+The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. The implementation sequence is in the [OpenSpec design](../openspec/changes/archive/2026-12-23-independent-process-architecture/design.md).

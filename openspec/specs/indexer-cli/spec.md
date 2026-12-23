@@ -1,4 +1,10 @@
-## ADDED Requirements
+# indexer-cli Specification
+
+## Purpose
+
+Provides an independent Indexer command skeleton that prints a greeting without performing indexing work.
+
+## Requirements
 
 ### Requirement: Indexer skeleton starts independently
 `pi-gallery indexer` SHALL print `Hello indexer` and exit successfully. It SHALL perform no indexing work.
