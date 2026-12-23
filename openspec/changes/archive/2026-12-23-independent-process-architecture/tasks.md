@@ -16,9 +16,9 @@ No runtime scenarios change, so no failing behavior tests are needed for this do
 ## 2. Validation and handoff
 
 - [x] 2.1 Recheck documentation consistency, scope and links after the rewrite; `scripts/check.sh fast` and `scripts/check.sh all` passed (11 backend tests, 2 frontend tests, contract and 7 OpenSpec items). Local file links and section anchors resolve.
-- [ ] 2.2 User reviews the uncommitted diff on `arch_refactoring` and accepts the proposed ADR; leave commit control with the user.
+- [x] 2.2 User reviewed and merged the architecture documentation in PR #18 on 2026-12-21. ADR-0002 remains Proposed; formal acceptance is not part of this archive.
 
 ## Workflow follow-up
 
-- Before a PR, run `scripts/check.sh full`, `/opsx:verify` and `/code-review`; include validation evidence (no new runtime scenarios in this change). PR creation is deferred at the user's request.
-- Archive only after merge; current behavior specs remain unchanged by this documentation change.
+- PR #18 merged with both CI jobs passing. Full local checks passed before the PR; separate `/opsx:verify` and `/code-review` runs were not recorded.
+- Archived after merge on 2026-12-23. This documentation change has no runtime spec deltas; the companion `web-cli` change updates current behavior specs.

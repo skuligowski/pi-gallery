@@ -13,8 +13,8 @@
 - After adding the skeleton, `fast` and `all` passed (14 backend tests, 2 frontend tests). Running the built wheel printed the greeting without importing Web. Browser and Docker tests were not rerun for this addition.
 - `scripts/check.sh full` passed, including Web integration tests and Chromium/WebKit browser tests.
 - Strict OpenSpec validation, Compose configuration validation and `git diff --check` passed.
-- Docker image build/smoke tests could not run: the local Docker daemon socket is unavailable. ARM64 CI remains unchanged; CI has not been run for this uncommitted change.
+- Docker image build/smoke tests could not run locally because the daemon socket was unavailable. Both CI jobs passed on PR #18, including the ARM64 image build and smoke test.
 - OpenSpec archives are unchanged.
 
 ## Workflow follow-up
-- User reviews and commits on the current branch; no PR requested. Archive after merge only.
+- User committed the changes; PR #18 merged on 2026-12-21. Archived on 2026-12-23 after syncing the implemented behavior to current specs.
