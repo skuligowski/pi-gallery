@@ -1,30 +1,10 @@
 ## Change
 
-OpenSpec change: `openspec/changes/<name>/` · Area: core / non-core
+<!-- Briefly describe the problem and resulting behavior. Link docs/proposals/<feature>.md when applicable. -->
 
-<!-- One sentence: what this PR does and why. -->
+## Validation
 
-## Evidence per scenario
+<!-- Checks run, acceptance criteria covered, and any limitations. -->
 
-| Scenario (WHEN / THEN) | Test | Result | Screenshot / output |
-| ---------------------- | ---- | ------ | ------------------- |
-|                        |      |        |                     |
-
-## Reviews run
-
-- [ ] `/opsx:verify`
-- [ ] `/code-review`
-- [ ] `/security-review` (only if the change touches access, files on disk or user input)
-
-### Later
-
-<!-- Review findings that are not a bug today. Listed, not fixed. -->
-
-## Acceptance checklist (reviewer: human)
-
-- [ ] CI green (not just "agent says green")
-- [ ] Every scenario has evidence (test name + screenshot/output)
-- [ ] Diff stays within proposal scope; no surprise deps or files
-- [ ] Small enough to review: at most 8 scenarios, about 400 changed lines
-- [ ] Tests actually assert behavior (not mocked into meaninglessness)
-- [ ] Manually tried the feature in the running app
+- [ ] Feature status and delivered behavior updated in docs/features.md, if applicable
+- [ ] Relevant tests pass; CI is green before merge

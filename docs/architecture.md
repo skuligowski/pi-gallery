@@ -1,6 +1,6 @@
 # pi-gallery architecture
 
-A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [OpenSpec](../openspec/specs/) describes implemented behavior.
+A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
 **Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command and an Indexer greeting skeleton. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; SQLite, the queue and indexing work are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
@@ -134,4 +134,4 @@ The most important integration checks are concurrent claims, selected retry, exp
 
 Choose details when their feature needs them: login/session design, video seeking, UI routing/component library/grid rendering, metadata extraction, thumbnail dimensions and quality, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
 
-The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. The implementation sequence is in the [OpenSpec design](../openspec/changes/archive/2026-12-23-independent-process-architecture/design.md).
+The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. See [features](features.md) for upcoming work and proposals.
