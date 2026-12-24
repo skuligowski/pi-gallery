@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test for the Docker image. Starts the image `pi-gallery` with
-# docker-compose.example.yml and checks the three scenarios of the container-image
-# spec: it becomes healthy, it serves the API and the UI, it stops with exit code 0 or 143.
+# docker-compose.example.yml and checks that it becomes healthy, serves the API
+# and UI, and stops with exit code 0 or 143.
 # It is not part of scripts/check.sh, because the gates must run without Docker.
 #
 #   docker build -t pi-gallery .
