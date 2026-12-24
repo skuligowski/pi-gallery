@@ -1,0 +1,30 @@
+# Features
+
+What works today and what comes next. The [vision](vision.md) describes the product; [architecture](architecture.md) and [ADRs](adr/) explain the design.
+
+Keep feature status here, not in proposal files. Each proposal describes the goal, scope, guidelines and acceptance criteria in one file. Update this table in the same PR as the implementation; link the PR for history. No separate archive step.
+
+The proposals for delivered features consolidate earlier changes and describe the current code. PRs retain the original implementation history. Superseded approaches, such as the Launcher, are not part of these proposals; the old OpenSpec records remain historical only.
+
+**Planned** means work has not started. **Proposed** means a proposal is ready for review. **Approved** means the user agreed to its scope. **In progress** means implementation has started. **Partial** means only the behavior described below works. **Done** means implemented and tested. Status changes belong in the implementation PR; the version on `main` describes merged work.
+
+| Feature | Status | What works today | Proposal / PR |
+| --- | --- | --- | --- |
+| Web foundation | Done | Health endpoint, start-page connection status and safe built UI serving. No gallery browsing yet. | [Proposal](proposals/web-foundation.md) · [#7](https://github.com/skuligowski/pi-gallery/pull/7), [#10](https://github.com/skuligowski/pi-gallery/pull/10), [#12](https://github.com/skuligowski/pi-gallery/pull/12) |
+| API contract | Done | OpenAPI and frontend types are generated from the backend and checked for consistency. | [Proposal](proposals/api-contract.md) · [#7](https://github.com/skuligowski/pi-gallery/pull/7), [#10](https://github.com/skuligowski/pi-gallery/pull/10) |
+| Access-check hook | Done | Shared API access-check wiring; health and UI are public. The check currently allows everyone. | [Proposal](proposals/access-check-hook.md) · [#7](https://github.com/skuligowski/pi-gallery/pull/7), [#10](https://github.com/skuligowski/pi-gallery/pull/10), [#12](https://github.com/skuligowski/pi-gallery/pull/12) |
+| Docker deployment | Done | ARM64 image, Web service, health check and graceful shutdown. | [Proposal](proposals/docker-deployment.md) · [#14](https://github.com/skuligowski/pi-gallery/pull/14), [#18](https://github.com/skuligowski/pi-gallery/pull/18) |
+| Web and Indexer entrypoints | Done | Separate commands and Web reload. Indexer only prints `Hello indexer` and exits. | [Proposal](proposals/application-entrypoints.md) · [#18](https://github.com/skuligowski/pi-gallery/pull/18) |
+| SQLite storage | Proposed | — | [Proposal](proposals/sqlite-storage.md) |
+| Drive configuration and safe file lookup | Planned | — | — |
+| Stable directory and media links | Planned | — | — |
+| Browse drives and folders | Planned | — | — |
+| Persistent task queue and failure handling | Planned | — | — |
+| Scan drives for new, changed and deleted media | Planned | — | — |
+| Media metadata, thumbnails and previews | Planned | — | — |
+| Start indexing, view progress and retry selected failures | Planned | — | — |
+| Thumbnail grid and photo viewer | Planned | — | — |
+| Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
+| Photo details, video playback and original downloads | Planned | — | — |
+
+Next proposal to review: **SQLite storage**. Later product ideas remain in the vision until we decide to work on them.

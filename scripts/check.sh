@@ -2,7 +2,7 @@
 # Single entry point for every quality gate. Claude Code hooks, CI and humans
 # all call this script, so a gate can never pass in one place and fail in another.
 #
-#   scripts/check.sh lint | typecheck | test | contract | spec | e2e
+#   scripts/check.sh lint | typecheck | test | contract | e2e
 #   scripts/check.sh fast    # lint + typecheck                  (run after every edit)
 #   scripts/check.sh all     # everything except e2e             (run on stop)
 #   scripts/check.sh full    # all + e2e                         (CI, and before a PR)
@@ -53,14 +53,6 @@ e2e() {
   npm --prefix frontend run --silent e2e
 }
 
-spec() {
-  if ! command -v openspec >/dev/null 2>&1; then
-    echo "check: openspec not on PATH, skipping spec validation" >&2
-    return 0
-  fi
-  openspec validate --all --strict --no-interactive
-}
-
 # Gates run as separate statements, not joined with &&: set -e is ignored inside
 # a function that runs in an && list, so a failure in the middle of a gate would pass.
 case "${1:-all}" in
@@ -68,10 +60,9 @@ case "${1:-all}" in
   typecheck) typecheck ;;
   test)      tests ;;
   contract)  contract ;;
-  spec)      spec ;;
   e2e)       e2e ;;
   fast)      lint; typecheck ;;
-  all)       lint; typecheck; tests; contract; spec ;;
-  full)      lint; typecheck; tests; contract; spec; e2e ;;
-  *)         echo "usage: $0 {lint|typecheck|test|contract|spec|e2e|fast|all|full}" >&2; exit 64 ;;
+  all)       lint; typecheck; tests; contract ;;
+  full)      lint; typecheck; tests; contract; e2e ;;
+  *)         echo "usage: $0 {lint|typecheck|test|contract|e2e|fast|all|full}" >&2; exit 64 ;;
 esac

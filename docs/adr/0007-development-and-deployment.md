@@ -23,7 +23,7 @@ Configure through environment variables. Keep non-secret development settings in
 | ARM64 image smoke test | Image starts, serves API/UI and shuts down cleanly |
 | Manual Pi measurements | Browsing speed and resource use during indexing |
 
-`scripts/setup.sh` installs dependencies. `scripts/check.sh` runs checks without installing anything: `fast` is lint/types, `all` adds tests/contract/specs, and `full` also runs browser tests. CI runs the same gates and builds ARM64 with buildx/QEMU.
+`scripts/setup.sh` installs dependencies. `scripts/check.sh` runs checks without installing anything: `fast` is lint/types, `all` adds tests/contract, and `full` also runs browser tests. CI runs the same gates and builds ARM64 with buildx/QEMU.
 
 ## Why and trade-offs
 
