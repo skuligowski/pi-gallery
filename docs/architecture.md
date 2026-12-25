@@ -122,7 +122,7 @@ The image defaults to `web`. Compose runs Web on port 8000 and Indexer in watch 
 
 Use `docker compose up -d`, `up -d web`, `stop indexer` and `up -d --scale indexer=2`. An Indexer service entrypoint ending in `pi-gallery indexer` allows `docker compose run --rm indexer run` for one-off work. Add the service only when real scan handling exists.
 
-On macOS, run backend commands with `uv run` from `backend/` and Vite with `npm run dev` from `frontend/`. Keep Web reload and independent Indexer debugging. Retain `PI_GALLERY_HOST`, `PI_GALLERY_PORT`, `PI_GALLERY_RELOAD` and `PI_GALLERY_UI_DIR`; add drive/data settings with their features. Use environment settings, with non-secret development values in scripts/tasks. No `INDEXER_WORKERS` setting: Compose controls the instance count.
+On macOS, run backend commands with `uv run` from `backend/` and Vite with `npm run dev` from `frontend/`. Keep Web reload and independent Indexer debugging. Settings: `PI_GALLERY_HOST`, `PI_GALLERY_PORT`, `PI_GALLERY_RELOAD`, `PI_GALLERY_UI_DIR`, `PI_GALLERY_DATA_DIR` and `PI_GALLERY_DRIVES` (a JSON list of drives with `id`, `name` and `path`). Development uses `sample-library/` as its drive. Use environment settings, with non-secret development values in scripts/tasks. No `INDEXER_WORKERS` setting: Compose controls the instance count.
 
 ## Testing strategy
 

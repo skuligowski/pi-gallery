@@ -15,7 +15,7 @@ Tell Web and Indexer which folders hold the photos, and give later features one 
   - resolve one file by drive, relative directory path and file name to its real path for reading.
 - A file resolves only if its name appears in that directory's live listing. Entries whose real location is outside the drive after following symlinks are left out of listings and never resolve. Relative paths containing `..`, a leading `/` or a NUL character are rejected.
 - Relative paths are internal: they come from configuration or the directory table, never from a request. HTTP routes reach files only through directory IDs (next feature).
-- Add a small `sample-library/` with one drive, a few nested directories (one with a non-English name) and a couple of small, safe image files. Point the dev scripts at it. Add a read-only drive mount and `PI_GALLERY_DRIVES` to the Compose example.
+- Add a small `sample-library/` with one drive, a few nested directories and a couple of small, safe image files. Point the dev scripts at it. Add a read-only drive mount and `PI_GALLERY_DRIVES` to the Compose example.
 
 Directory IDs, the directory table, hiding non-media files, browsing endpoints and UI, and deciding when an empty drive counts as unavailable belong to later features. This change adds no HTTP endpoints and no database tables.
 

@@ -18,6 +18,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY backend/app ./app
 COPY backend/db ./db
 COPY backend/indexer ./indexer
+COPY backend/library ./library
 COPY backend/main.py ./main.py
 RUN uv sync --locked --no-dev --no-editable
 
