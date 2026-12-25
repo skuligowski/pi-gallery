@@ -1,5 +1,6 @@
 """ui-serving: the backend serves the built UI next to the API."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -13,13 +14,14 @@ SECRET = "secret-7f3a9c-do-not-serve"
 
 
 @pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     ui = tmp_path / "ui"
     (ui / "assets").mkdir(parents=True)
     (ui / "index.html").write_text(INDEX)
     (ui / "assets" / "app.js").write_text(APP_JS)
     monkeypatch.setenv("PI_GALLERY_UI_DIR", str(ui))
-    return TestClient(create_app())
+    with TestClient(create_app()) as client:
+        yield client
 
 
 def test_ui_serving_when_a_file_of_the_ui_is_requested_then_the_file_is_returned(

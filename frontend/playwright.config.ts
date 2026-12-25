@@ -1,8 +1,13 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const backendUrl = "http://127.0.0.1:18000";
 const uiUrl = "http://127.0.0.1:15173";
 const gracefulShutdown = { signal: "SIGTERM", timeout: 5000 } as const;
+const dataDir = mkdtempSync(join(tmpdir(), "pi-gallery-e2e-"));
+process.on("exit", () => rmSync(dataDir, { recursive: true, force: true }));
 
 export default defineConfig({
   testDir: "e2e",
@@ -19,7 +24,11 @@ export default defineConfig({
   webServer: [
     {
       command: "../backend/.venv/bin/pi-gallery web",
-      env: { PI_GALLERY_HOST: "127.0.0.1", PI_GALLERY_PORT: "18000" },
+      env: {
+        PI_GALLERY_HOST: "127.0.0.1",
+        PI_GALLERY_PORT: "18000",
+        PI_GALLERY_DATA_DIR: dataDir,
+      },
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,
       gracefulShutdown,

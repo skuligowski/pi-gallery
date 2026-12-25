@@ -105,7 +105,7 @@ Rebuild derived metadata and images through the queue while browsing remains usa
 
 ## Deployment
 
-Web runs with `pi-gallery web` or `scripts/dev.sh`. For now, `pi-gallery indexer` only prints `Hello indexer` and exits; the Indexer subcommands below remain planned. Run Vite separately with `npm --prefix frontend run dev`.
+Web runs with `pi-gallery web` or `scripts/dev-be.sh`. For now, `pi-gallery indexer` only prints `Hello indexer` and exits; the Indexer subcommands below remain planned. In development, `scripts/dev-indexer.sh` runs it on the same `.dev-data` as Web, and `scripts/dev-ui.sh` runs Vite.
 
 | Command | Purpose |
 | --- | --- |
