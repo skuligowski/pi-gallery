@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 COMMAND = Path(__file__).parents[2] / ".venv/bin/pi-gallery"
+TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table'"
 
 
 def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
@@ -20,8 +21,7 @@ def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
 
     initialize()
     with connect() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone() == (1,)
-        assert connection.execute("SELECT name FROM sqlite_schema").fetchall() == []
+        assert connection.execute(TABLES).fetchall() == [("settings",)]
         connection.execute("BEGIN IMMEDIATE")
         connection.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY)")
         connection.execute("CREATE TABLE child (parent_id REFERENCES parent(id))")
@@ -52,8 +52,7 @@ def test_a_new_connection_can_read_while_a_writer_holds_the_lock(
         writer.execute("CREATE TABLE pending (value TEXT)")
         started = time.monotonic()
         with connect() as reader:
-            assert reader.execute("PRAGMA user_version").fetchone() == (1,)
-            assert reader.execute("SELECT name FROM sqlite_schema").fetchall() == []
+            assert reader.execute(TABLES).fetchall() == [("settings",)]
         assert time.monotonic() - started < 1
         writer.execute("ROLLBACK")
 
@@ -61,7 +60,8 @@ def test_a_new_connection_can_read_while_a_writer_holds_the_lock(
 def test_two_processes_initialize_one_empty_database(data_dir: Path) -> None:
     # Release both children together, after they have imported the database module.
     code = (
-        "from db import initialize; print('ready', flush=True); input(); initialize()"
+        "from db import initialize, installation_secret; print('ready', flush=True); "
+        "input(); initialize(); print(installation_secret().hex())"
     )
     with (
         subprocess.Popen(
@@ -90,16 +90,20 @@ def test_two_processes_initialize_one_empty_database(data_dir: Path) -> None:
                 assert process.stdin is not None
                 process.stdin.write("\n")
                 process.stdin.flush()
+            secrets: list[str] = []
             for process in (first, second):
-                _, error = process.communicate(timeout=10)
+                output, error = process.communicate(timeout=10)
                 assert process.returncode == 0, error
+                secrets.append(output)
         finally:
             for process in (first, second):
                 if process.poll() is None:
                     process.kill()
     with closing(sqlite3.connect(data_dir / "gallery.sqlite3")) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone() == (1,)
         assert connection.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        assert connection.execute("SELECT count(*) FROM settings").fetchone() == (1,)
+    assert secrets[0] == secrets[1]
+    assert len(bytes.fromhex(secrets[0])) == 32
 
 
 @pytest.mark.parametrize("release_lock", [True, False])
@@ -137,17 +141,16 @@ def test_startup_waits_for_a_writer_but_has_a_deadline(
                     process.kill()
 
 
-@pytest.mark.parametrize("version", [0, 2])
 @pytest.mark.parametrize("command", ["web", "indexer"])
-def test_unsupported_databases_fail_startup_without_resetting_data(
-    data_dir: Path, version: int, command: str
+def test_a_database_of_another_app_fails_startup_without_changes(
+    data_dir: Path, command: str
 ) -> None:
+    # Also stands for a development database from before the settings table.
     data_dir.mkdir()
     database = data_dir / "gallery.sqlite3"
     with closing(sqlite3.connect(database, autocommit=True)) as connection:
         connection.execute("CREATE TABLE keep (value TEXT)")
         connection.execute("INSERT INTO keep VALUES ('saved')")
-        connection.execute(f"PRAGMA user_version={version}")
     result = subprocess.run(
         [str(COMMAND), command],
         capture_output=True,
@@ -156,11 +159,10 @@ def test_unsupported_databases_fail_startup_without_resetting_data(
         env={**os.environ, "PI_GALLERY_RELOAD": "0", "PI_GALLERY_PORT": "0"},
     )
     assert result.returncode != 0
-    assert "format" in result.stderr.lower()
+    assert "installation secret is missing" in result.stderr
     assert "Application startup complete" not in result.stderr
     assert "Hello indexer" not in result.stdout
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone() == (version,)
         assert connection.execute("SELECT * FROM keep").fetchall() == [("saved",)]
 
 
@@ -223,3 +225,45 @@ def test_app_creation_has_no_database_effect_but_startup_initializes(
         assert client.get("/api/health").status_code == 200
         with closing(sqlite3.connect(data_dir / "gallery.sqlite3")) as connection:
             assert connection.execute("SELECT * FROM keep").fetchall() == [("saved",)]
+
+
+def test_the_installation_secret_is_created_once_and_kept(data_dir: Path) -> None:
+    from db import initialize, installation_secret
+
+    initialize()
+    secret = installation_secret()
+    assert len(secret) == 32
+    initialize()
+    assert installation_secret() == secret
+    with closing(sqlite3.connect(data_dir / "gallery.sqlite3")) as connection:
+        assert connection.execute("SELECT key FROM settings").fetchall() == [
+            ("installation_secret",)
+        ]
+
+
+@pytest.mark.parametrize("command", ["web", "indexer"])
+def test_a_missing_secret_stops_startup_without_changes(
+    data_dir: Path, command: str
+) -> None:
+    from db import initialize
+
+    initialize()
+    database = data_dir / "gallery.sqlite3"
+    with closing(sqlite3.connect(database, autocommit=True)) as connection:
+        connection.execute("DELETE FROM settings")
+        connection.execute("CREATE TABLE keep (value TEXT)")
+        connection.execute("INSERT INTO keep VALUES ('saved')")
+    result = subprocess.run(
+        [str(COMMAND), command],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        env={**os.environ, "PI_GALLERY_RELOAD": "0", "PI_GALLERY_PORT": "0"},
+    )
+    assert result.returncode != 0
+    assert "installation secret is missing" in result.stderr
+    assert "Application startup complete" not in result.stderr
+    assert "Hello indexer" not in result.stdout
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute("SELECT * FROM keep").fetchall() == [("saved",)]
+        assert connection.execute("SELECT * FROM settings").fetchall() == []

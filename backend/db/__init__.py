@@ -1,11 +1,14 @@
 """Local SQLite connections and database initialization."""
 
 import os
+import secrets
 import sqlite3
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+
+_SECRET = "installation_secret"
 
 
 @contextmanager
@@ -43,6 +46,18 @@ def initialize() -> None:
             ) from error
 
 
+def installation_secret() -> bytes:
+    """The installation's fixed random secret; directory IDs are derived from it."""
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT value FROM settings WHERE key = ?", (_SECRET,)
+        ).fetchone()
+    value: object = row[0] if row else None
+    if not isinstance(value, bytes):
+        raise RuntimeError("The installation secret is missing")
+    return value
+
+
 def _database_path() -> Path:
     directory = os.environ.get("PI_GALLERY_DATA_DIR")
     if not directory:
@@ -61,19 +76,16 @@ def _prepare(connection: sqlite3.Connection) -> None:
             if mode != "wal":
                 raise ValueError("WAL mode could not be enabled")
             connection.execute("BEGIN IMMEDIATE")
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0:
-                existing = connection.execute(
-                    "SELECT name FROM sqlite_schema "
-                    "WHERE name NOT GLOB 'sqlite_*' LIMIT 1"
-                ).fetchone()
-                if existing:
-                    raise ValueError(
-                        "Unknown format in unversioned database; refusing to reset it"
-                    )
-                connection.execute("PRAGMA user_version=1")
-            elif version != 1:
-                raise ValueError(f"Unsupported database format {version}; expected 1")
+            has_tables = connection.execute(
+                "SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' LIMIT 1"
+            ).fetchone()
+            if not has_tables:
+                _create_schema(connection)
+            elif not _has_secret(connection):
+                raise ValueError(
+                    "The installation secret is missing; refusing to create a new "
+                    "one, which would break saved links"
+                )
             connection.execute("COMMIT")
             return
         except sqlite3.OperationalError as error:
@@ -85,3 +97,27 @@ def _prepare(connection: sqlite3.Connection) -> None:
             ):
                 raise
             time.sleep(min(0.05, max(0, deadline - time.monotonic())))
+
+
+def _create_schema(connection: sqlite3.Connection) -> None:
+    """The layout changes freely until the first deployment, which also brings back
+    the format version (ADR-0004). Until then, delete an old development database."""
+    # settings: one plain value per key; SQLite keeps each value's type.
+    connection.execute(
+        "CREATE TABLE settings (key TEXT PRIMARY KEY, value BLOB NOT NULL)"
+    )
+    connection.execute(
+        "INSERT INTO settings VALUES (?, ?)", (_SECRET, secrets.token_bytes(32))
+    )
+
+
+def _has_secret(connection: sqlite3.Connection) -> bool:
+    has_table = connection.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"
+    ).fetchone()
+    return bool(
+        has_table
+        and connection.execute(
+            "SELECT 1 FROM settings WHERE key = ?", (_SECRET,)
+        ).fetchone()
+    )

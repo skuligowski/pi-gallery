@@ -56,7 +56,7 @@ Starting runs and retrying tasks require admin access from M2. Web and CLI share
 
 ## Data and storage
 
-Use one local SQLite database, with separate tables for directories, media, batches and tasks. Share the whole database directory, including WAL/SHM files. Keep connections separate, enable foreign keys and use short writes. Database settings and initialization rules are in [ADR-0004](adr/0004-sqlite.md).
+Use one local SQLite database, with separate tables for settings, directories, media, batches and tasks. `settings` holds one plain value per key; the installation secret is its first, read-only key. Share the whole database directory, including WAL/SHM files. Keep connections separate, enable foreign keys and use short writes. Database settings and initialization rules are in [ADR-0004](adr/0004-sqlite.md).
 
 Browsing reads the drives live and combines the listing with indexed metadata. It works before indexing; new media uses a placeholder. An unavailable drive is shown as unavailable, not empty. Skip it during indexing and delete none of its records or generated files.
 
