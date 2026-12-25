@@ -17,6 +17,7 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Web and Indexer entrypoints | Done | Separate commands and Web reload. Indexer only prints `Hello indexer` and exits. | [Proposal](proposals/application-entrypoints.md) · [#18](https://github.com/skuligowski/pi-gallery/pull/18) |
 | SQLite storage | Done | Web and Indexer create or check one shared database in `PI_GALLERY_DATA_DIR` at startup and refuse unknown formats without changing them. No application tables yet. | [Proposal](proposals/sqlite-storage.md) · [#21](https://github.com/skuligowski/pi-gallery/pull/21) |
 | Drive configuration and safe file lookup | Done | Web and Indexer read drives from `PI_GALLERY_DRIVES` at startup. Backend code lists drives and directories and resolves files without leaving a drive. No browsing endpoints or UI yet. | [Proposal](proposals/drive-configuration.md) · [#22](https://github.com/skuligowski/pi-gallery/pull/22) |
+| Installation secret | Done | The first start creates one random secret in the `settings` table. A database with tables but no secret stops startup. Nothing uses the secret yet. | [Proposal](proposals/installation-secret.md) · [#23](https://github.com/skuligowski/pi-gallery/pull/23) |
 | Stable directory and media links | Planned | — | — |
 | Browse drives and folders | Planned | — | — |
 | Persistent task queue and failure handling | Planned | — | — |

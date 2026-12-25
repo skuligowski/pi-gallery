@@ -22,7 +22,9 @@ def test_indexer_when_started_then_prints_greeting_and_exits(
     database = data_dir / "gallery.sqlite3"
     assert database.is_file()
     with closing(sqlite3.connect(database, autocommit=True)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone() == (1,)
+        assert connection.execute("SELECT key FROM settings").fetchall() == [
+            ("installation_secret",)
+        ]
         connection.execute("CREATE TABLE keep (value TEXT)")
         connection.execute("INSERT INTO keep VALUES ('saved')")
     restarted = subprocess.run(
