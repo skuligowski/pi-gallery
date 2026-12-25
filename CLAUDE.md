@@ -21,7 +21,7 @@ All gates go through one script. Hooks, CI and you run the same thing.
 | Everything except e2e (the stop hook) | `scripts/check.sh all` |
 | Everything (CI gate) | `scripts/check.sh full`       |
 | Regenerate `openapi.json` and the UI types | `scripts/contract.sh` |
-| Development mode     | `scripts/dev.sh` (Web); Vite: `npm --prefix frontend run dev` |
+| Development mode     | `scripts/dev-be.sh` (Web), `scripts/dev-indexer.sh` (Indexer), `scripts/dev-ui.sh` (Vite) |
 | Run (container)      | `pi-gallery web` |
 
 The gates never install anything. When a gate fails because a tool or package is missing, run `scripts/setup.sh`.

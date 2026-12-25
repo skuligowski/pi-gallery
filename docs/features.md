@@ -15,7 +15,7 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Access-check hook | Done | Shared API access-check wiring; health and UI are public. The check currently allows everyone. | [Proposal](proposals/access-check-hook.md) · [#7](https://github.com/skuligowski/pi-gallery/pull/7), [#10](https://github.com/skuligowski/pi-gallery/pull/10), [#12](https://github.com/skuligowski/pi-gallery/pull/12) |
 | Docker deployment | Done | ARM64 image, Web service, health check and graceful shutdown. | [Proposal](proposals/docker-deployment.md) · [#14](https://github.com/skuligowski/pi-gallery/pull/14), [#18](https://github.com/skuligowski/pi-gallery/pull/18) |
 | Web and Indexer entrypoints | Done | Separate commands and Web reload. Indexer only prints `Hello indexer` and exits. | [Proposal](proposals/application-entrypoints.md) · [#18](https://github.com/skuligowski/pi-gallery/pull/18) |
-| SQLite storage | In progress | Shared storage initialization and startup checks are being implemented. | [Proposal](proposals/sqlite-storage.md) |
+| SQLite storage | Done | Web and Indexer create or check one shared database in `PI_GALLERY_DATA_DIR` at startup and refuse unknown formats without changing them. No application tables yet. | [Proposal](proposals/sqlite-storage.md) · [#21](https://github.com/skuligowski/pi-gallery/pull/21) |
 | Drive configuration and safe file lookup | Planned | — | — |
 | Stable directory and media links | Planned | — | — |
 | Browse drives and folders | Planned | — | — |
@@ -27,4 +27,4 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
-Current work: **SQLite storage**, approved for implementation. Later product ideas remain in the vision until we decide to work on them.
+Next: a proposal for the next planned feature. Later product ideas remain in the vision until we decide to work on them.
