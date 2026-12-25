@@ -30,17 +30,16 @@ def test_access_control_when_the_check_refuses_then_every_non_public_route_refus
 
     app = create_app(extra_protected_routers=[router])
     app.dependency_overrides[require_caller] = refuse
-    client = TestClient(app)
-
-    checked = 0
-    for path, methods in app.openapi()["paths"].items():
-        for method in methods:
-            if (method.upper(), path) == ("GET", "/api/health"):
-                continue
-            url = re.sub(r"\{[^}]+\}", "sample", path)
-            response = client.request(method.upper(), url)
-            assert response.status_code == 401, f"{method.upper()} {path}"
-            checked += 1
+    with TestClient(app) as client:
+        checked = 0
+        for path, methods in app.openapi()["paths"].items():
+            for method in methods:
+                if (method.upper(), path) == ("GET", "/api/health"):
+                    continue
+                url = re.sub(r"\{[^}]+\}", "sample", path)
+                response = client.request(method.upper(), url)
+                assert response.status_code == 401, f"{method.upper()} {path}"
+                checked += 1
 
     assert checked > 0, "no route was checked"
     assert calls == []
@@ -56,6 +55,7 @@ def test_access_control_when_the_check_refuses_then_the_health_route_stays_open(
     app = create_app()
     app.dependency_overrides[require_caller] = refuse
 
-    response = TestClient(app).get("/api/health")
+    with TestClient(app) as client:
+        response = client.get("/api/health")
 
     assert response.status_code == 200

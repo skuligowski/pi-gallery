@@ -1,5 +1,6 @@
 import os
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
 
@@ -7,6 +8,13 @@ from app.access import require_caller
 from app.health import APP_VERSION
 from app.health import router as health_router
 from app.ui import UiFiles, UiMount
+from db import initialize
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    initialize()
+    yield
 
 
 def create_app(
@@ -18,6 +26,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
     )
 
     # The health check is public.

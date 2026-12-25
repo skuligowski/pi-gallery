@@ -5,6 +5,10 @@ services:
     image: pi-gallery
     init: true
     command: ["web"]
+    environment:
+      PI_GALLERY_DATA_DIR: /app/data
+    volumes:
+      - app-data:/app/data
     ports: ["8000:8000"]
     restart: unless-stopped
     healthcheck:
@@ -12,3 +16,6 @@ services:
       interval: 30s
       start_period: 30s
       start_interval: 2s
+
+volumes:
+  app-data:

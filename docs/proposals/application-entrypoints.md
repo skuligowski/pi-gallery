@@ -10,7 +10,7 @@ Start Web and the Indexer skeleton independently through one installed command, 
 - `pi-gallery web` runs Uvicorn directly. Use `PI_GALLERY_HOST` and `PI_GALLERY_PORT`, defaulting to `0.0.0.0` and `8000`. Set `PI_GALLERY_RELOAD=1` to reload after backend Python changes.
 - Uvicorn handles Web shutdown on SIGTERM and SIGINT. Startup errors, including an occupied port, terminate the command unsuccessfully.
 - `pi-gallery indexer` calls `backend/indexer/main.py`, prints `Hello indexer` followed by a newline, and exits successfully. It does not initialize storage, scan drives or process tasks.
-- `scripts/dev.sh` starts Web on loopback with reload. Run the frontend separately with `npm --prefix frontend run dev`.
+- `scripts/dev-be.sh` starts Web on loopback with reload. `scripts/dev-ui.sh` starts the frontend.
 
 ## Guidelines
 
