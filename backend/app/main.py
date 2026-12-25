@@ -9,10 +9,12 @@ from app.health import APP_VERSION
 from app.health import router as health_router
 from app.ui import UiFiles, UiMount
 from db import initialize
+from library import drives
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    drives()
     initialize()
     yield
 

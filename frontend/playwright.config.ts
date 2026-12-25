@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const backendUrl = "http://127.0.0.1:18000";
@@ -8,6 +8,13 @@ const uiUrl = "http://127.0.0.1:15173";
 const gracefulShutdown = { signal: "SIGTERM", timeout: 5000 } as const;
 const dataDir = mkdtempSync(join(tmpdir(), "pi-gallery-e2e-"));
 process.on("exit", () => rmSync(dataDir, { recursive: true, force: true }));
+const drives = [
+  {
+    id: "sample",
+    name: "Sample Photos",
+    path: resolve("../sample-library/sample"),
+  },
+];
 
 export default defineConfig({
   testDir: "e2e",
@@ -28,6 +35,7 @@ export default defineConfig({
         PI_GALLERY_HOST: "127.0.0.1",
         PI_GALLERY_PORT: "18000",
         PI_GALLERY_DATA_DIR: dataDir,
+        PI_GALLERY_DRIVES: JSON.stringify(drives),
       },
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,

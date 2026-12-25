@@ -7,8 +7,11 @@ services:
     command: ["web"]
     environment:
       PI_GALLERY_DATA_DIR: /app/data
+      PI_GALLERY_DRIVES: '[{"id": "photos", "name": "Photos", "path": "/drives/photos"}]'
     volumes:
       - app-data:/app/data
+      # Replace ./sample-library/sample with your photo folder. Drives are read-only.
+      - ./sample-library/sample:/drives/photos:ro
     ports: ["8000:8000"]
     restart: unless-stopped
     healthcheck:
