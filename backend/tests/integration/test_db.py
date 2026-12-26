@@ -14,6 +14,7 @@ from app.main import create_app
 
 COMMAND = Path(__file__).parents[2] / ".venv/bin/pi-gallery"
 TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table'"
+NEW_TABLES = [("settings",), ("directories",)]
 
 
 def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
@@ -21,7 +22,7 @@ def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
 
     initialize()
     with connect() as connection:
-        assert connection.execute(TABLES).fetchall() == [("settings",)]
+        assert connection.execute(TABLES).fetchall() == NEW_TABLES
         connection.execute("BEGIN IMMEDIATE")
         connection.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY)")
         connection.execute("CREATE TABLE child (parent_id REFERENCES parent(id))")
@@ -52,7 +53,7 @@ def test_a_new_connection_can_read_while_a_writer_holds_the_lock(
         writer.execute("CREATE TABLE pending (value TEXT)")
         started = time.monotonic()
         with connect() as reader:
-            assert reader.execute(TABLES).fetchall() == [("settings",)]
+            assert reader.execute(TABLES).fetchall() == NEW_TABLES
         assert time.monotonic() - started < 1
         writer.execute("ROLLBACK")
 

@@ -4,13 +4,20 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from library.directory import assign_ids, find_directory
 from library.drive import drives
 
 
 @dataclass(frozen=True)
 class Entry:
+    """A drive, directory or file; files have no directory ID."""
+
     name: str
-    is_dir: bool
+    directory_id: str | None
+
+    @property
+    def is_dir(self) -> bool:
+        return self.directory_id is not None
 
 
 class NotFound(LookupError):
@@ -21,56 +28,94 @@ class DriveUnavailable(LookupError):
     """The drive's folder is missing, for example an unplugged USB drive."""
 
 
-def list_directory(drive_id: str, relative: str = "") -> list[Entry]:
-    """List one directory; leaves out links that lead outside the drive."""
-    return _entries(*_locate(drive_id, relative))
+@dataclass(frozen=True)
+class _Location:
+    """Where a directory is, e.g. "07 Summer" on a drive mounted at /drives/family."""
+
+    drive_id: str
+    drive_root: Path  # /drives/family; nothing outside it may be opened
+    stored_path: str  # 2024/07 Summer, as in the directories table
+    real_path: Path  # /drives/family/2024/07 Summer, after following links
 
 
-def resolve_file(drive_id: str, relative: str, name: str) -> Path:
+def list_drives() -> list[Entry]:
+    """The configured drives, each with the ID of its root directory."""
+    return [Entry(drive.name, assign_ids(drive.id, [""])[""]) for drive in drives()]
+
+
+def list_directory(directory_id: str) -> list[Entry]:
+    """Directories, then files; leaves out links that lead outside the drive."""
+    location = _locate(directory_id)
+    directories, files = _scan_location(location)
+    prefix = f"{location.stored_path}/" if location.stored_path else ""
+    ids = assign_ids(location.drive_id, [prefix + name for name in directories])
+    return [Entry(name, ids[prefix + name]) for name in directories] + [
+        Entry(name, None) for name in files
+    ]
+
+
+def resolve_file(directory_id: str, name: str) -> Path:
     """Real path of a file listed in the directory, for reading only."""
-    root, directory = _locate(drive_id, relative)
-    if not any(
-        entry.name == name and not entry.is_dir for entry in _entries(root, directory)
-    ):
-        raise NotFound(f"No file {name!r} in {drive_id}/{relative}")
-    return (directory / name).resolve()
+    location = _locate(directory_id)
+    _, files = _scan_location(location)
+    if name not in files:
+        raise NotFound(f"No file {name!r} in directory {directory_id}")
+    return (location.real_path / name).resolve()
 
 
-def _locate(drive_id: str, relative: str) -> tuple[Path, Path]:
-    """Real drive root and real directory, which is checked to be inside it."""
+def _locate(directory_id: str) -> _Location:
+    """Find a stored directory on disk and check that it is inside its drive."""
+    found = find_directory(directory_id)
+    if found is None:
+        raise NotFound(f"No directory {directory_id!r}")
+    drive_id, stored_path = found
     drive = next((drive for drive in drives() if drive.id == drive_id), None)
     if drive is None:
         raise NotFound(f"No drive {drive_id!r}")
-    # Relative paths come from configuration or the directory table, never a request.
-    parts = relative.split("/") if relative else []
-    if "\0" in relative or any(part in ("", ".", "..") for part in parts):
-        raise NotFound(f"Invalid path {relative!r} in drive {drive_id}")
+    parts = stored_path.split("/") if stored_path else []
+    if "\0" in stored_path or any(part in ("", ".", "..") for part in parts):
+        raise NotFound(f"Invalid path {stored_path!r} in drive {drive_id}")
     if not drive.path.is_dir():
         raise DriveUnavailable(f"Drive {drive_id} is unavailable: {drive.path}")
-    root = drive.path.resolve()
-    directory = _real_inside(root, root.joinpath(*parts))
-    if directory is None or not directory.is_dir():
-        raise NotFound(f"No directory {relative!r} in drive {drive_id}")
-    return root, directory
+    drive_root = drive.path.resolve()
+    real_path = _real_inside(drive_root, drive_root.joinpath(*parts))
+    if real_path is None or not real_path.is_dir():
+        raise NotFound(f"No directory {stored_path!r} in drive {drive_id}")
+    return _Location(drive_id, drive_root, stored_path, real_path)
 
 
-def _entries(root: Path, directory: Path) -> list[Entry]:
-    entries: list[Entry] = []
-    with os.scandir(directory) as listing:
+def _scan_location(location: _Location) -> tuple[list[str], list[str]]:
+    """Names of the subdirectories and of the files, read live from disk."""
+    directories: list[str] = []
+    files: list[str] = []
+    with os.scandir(location.real_path) as listing:
         for entry in listing:
-            if entry.is_symlink() and _real_inside(root, Path(entry.path)) is None:
+            if not _is_utf8(entry.name):
+                continue
+            if entry.is_symlink() and not _real_inside(
+                location.drive_root, Path(entry.path)
+            ):
                 continue
             if entry.is_dir():
-                entries.append(Entry(entry.name, True))
+                directories.append(entry.name)
             elif entry.is_file():
-                entries.append(Entry(entry.name, False))
-    return entries
+                files.append(entry.name)
+    return directories, files
 
 
-def _real_inside(root: Path, path: Path) -> Path | None:
+def _is_utf8(name: str) -> bool:
+    """Linux drives can hold names that are not; they cannot be hashed or linked."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _real_inside(drive_root: Path, path: Path) -> Path | None:
     """The real path after following links, or None when it leaves the drive."""
     try:
         real = path.resolve(strict=True)
     except OSError, RuntimeError:  # broken link or link loop
         return None
-    return real if real.is_relative_to(root) else None
+    return real if real.is_relative_to(drive_root) else None

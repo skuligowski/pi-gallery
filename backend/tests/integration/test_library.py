@@ -1,18 +1,23 @@
 import json
 import os
 import subprocess
+import sys
+import time
+import unicodedata
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from db import connect, initialize
 from library import (
     DriveUnavailable,
-    Entry,
     NotFound,
     drives,
     list_directory,
+    list_drives,
     resolve_file,
 )
 
@@ -21,6 +26,22 @@ COMMAND = Path(__file__).parents[2] / ".venv/bin/pi-gallery"
 
 def set_drives(monkeypatch: pytest.MonkeyPatch, value: object) -> None:
     monkeypatch.setenv("PI_GALLERY_DRIVES", json.dumps(value))
+
+
+def open_directory(*names: str) -> str:
+    """ID of a directory, reached only through listings: drive name, then folders."""
+    entries = list_drives()
+    directory_id = ""
+    for name in names:
+        found = next(entry for entry in entries if entry.name == name).directory_id
+        assert found is not None, f"{name} is not a directory"
+        directory_id = found
+        entries = list_directory(directory_id)
+    return directory_id
+
+
+def names(directory_id: str) -> list[str]:
+    return sorted(entry.name for entry in list_directory(directory_id))
 
 
 def drive_json(**fields: str) -> dict[str, str]:
@@ -87,27 +108,107 @@ def test_a_missing_drive_folder_starts_and_lists_as_unavailable(
         [str(COMMAND), "indexer"], capture_output=True, text=True, timeout=10
     )
     assert indexer.stdout == "Hello indexer\n", indexer.stderr
+    (root,) = list_drives()
+    assert root.directory_id is not None
     with pytest.raises(DriveUnavailable, match="usb"):
-        list_directory("usb")
-    with pytest.raises(NotFound):
-        list_directory("other")
+        list_directory(root.directory_id)
 
 
-def test_listing_returns_files_and_directories_with_any_names(drive: Path) -> None:
+def test_nested_directories_and_files_open_by_id(drive: Path) -> None:
     (drive / "2024" / "Café").mkdir(parents=True)
     (drive / "2024" / "Café" / "espresso.jpg").write_bytes(b"jpg")
     (drive / "2024" / "IMG_2212.jpg").write_bytes(b"jpg")
+    initialize()
 
-    assert list_directory("sample") == [Entry("2024", True)]
-    assert sorted(list_directory("sample", "2024"), key=lambda e: e.name) == [
-        Entry("Café", True),
-        Entry("IMG_2212.jpg", False),
-    ]
-    assert list_directory("sample", "2024/Café") == [Entry("espresso.jpg", False)]
+    year = open_directory("Sample", "2024")
+    assert names(year) == ["Café", "IMG_2212.jpg"]
+    is_dir = {entry.name: entry.is_dir for entry in list_directory(year)}
+    assert is_dir == {"Café": True, "IMG_2212.jpg": False}
+    cafe = open_directory("Sample", "2024", "Café")
+    assert names(cafe) == ["espresso.jpg"]
     assert (
-        resolve_file("sample", "2024/Café", "espresso.jpg")
+        resolve_file(cafe, "espresso.jpg")
         == (drive / "2024" / "Café" / "espresso.jpg").resolve()
     )
+
+
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+def test_the_id_format_never_changes(drive: Path, form: Literal["NFC", "NFD"]) -> None:
+    name = unicodedata.normalize(form, "Café")
+    (drive / "2024" / name).mkdir(parents=True)
+    initialize()
+    with connect() as connection:
+        connection.execute("UPDATE settings SET value = ?", (bytes(range(32)),))
+
+    # Calculated with openssl. If this fails, every saved link breaks.
+    expected = "6pdgg254u46onqc5wwlkczgwyi"
+    assert open_directory("Sample", "2024", name) == expected
+
+
+def test_ids_depend_on_the_secret_the_drive_and_the_path(
+    drive: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (drive / "2023").mkdir()
+    (drive / "2024").mkdir()
+    initialize()
+    first = open_directory("Sample", "2024")
+    ids = {first, open_directory("Sample", "2023")}
+    set_drives(monkeypatch, [drive_json(id="other", path=str(drive))])
+    ids.add(open_directory("Sample", "2024"))
+    with pytest.raises(NotFound):
+        list_directory(first)  # its drive is no longer configured
+    set_drives(monkeypatch, [drive_json(path=str(drive))])
+    with connect() as connection:
+        connection.execute("UPDATE settings SET value = ?", (bytes(32),))
+    ids.add(open_directory("Sample", "2024"))
+    assert len(ids) == 4
+
+
+def test_ids_survive_a_restart_and_a_renamed_or_remounted_drive(
+    drive: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (drive / "2024").mkdir()
+    initialize()
+    year = open_directory("Sample", "2024")
+    moved = drive.rename(drive.with_name("moved"))
+    (moved / "2024" / "IMG_1.jpg").write_bytes(b"jpg")
+    set_drives(monkeypatch, [drive_json(name="Renamed", path=str(moved))])
+    code = (
+        "import sys; from db import initialize; from library import list_directory; "
+        "initialize(); print([e.name for e in list_directory(sys.argv[1])])"
+    )
+    restarted = subprocess.run(
+        [sys.executable, "-c", code, year], capture_output=True, text=True, timeout=10
+    )
+    assert restarted.stdout == "['IMG_1.jpg']\n", restarted.stderr
+    assert open_directory("Renamed", "2024") == year
+
+
+def test_new_and_renamed_directories_get_ids_when_the_parent_is_listed(
+    drive: Path,
+) -> None:
+    (drive / "2024").mkdir()
+    initialize()
+    year = open_directory("Sample", "2024")
+    (drive / "2024" / "Trip").mkdir()
+    trip = open_directory("Sample", "2024", "Trip")
+    assert names(year) == ["Trip"]
+    (drive / "2024" / "Trip").rename(drive / "2024" / "Holiday")
+
+    assert open_directory("Sample", "2024", "Holiday") != trip
+    with pytest.raises(NotFound):
+        list_directory(trip)
+
+
+def test_a_known_directory_opens_while_a_writer_holds_the_lock(drive: Path) -> None:
+    (drive / "2024" / "Trip").mkdir(parents=True)
+    initialize()
+    trip = open_directory("Sample", "2024", "Trip")
+    with connect() as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        started = time.monotonic()
+        assert open_directory("Sample", "2024", "Trip") == trip
+        assert time.monotonic() - started < 1
 
 
 def test_lookups_never_leave_the_drive(drive: Path, tmp_path: Path) -> None:
@@ -120,33 +221,67 @@ def test_lookups_never_leave_the_drive(drive: Path, tmp_path: Path) -> None:
     (drive / "album" / "private").symlink_to(outside / "private")
     (drive / "album" / "broken.jpg").symlink_to(drive / "missing.jpg")
     (drive / "album" / "loop").symlink_to(drive / "album" / "loop")
+    initialize()
 
-    assert list_directory("sample", "album") == [Entry("photo.jpg", False)]
-    for relative in ["..", "album/..", "/etc", "album/../..", "album\0", "album/"]:
-        with pytest.raises(NotFound):
-            list_directory("sample", relative)
-    with pytest.raises(NotFound):
-        list_directory("sample", "album/private")
+    album = open_directory("Sample", "album")
+    assert names(album) == ["photo.jpg"]
     for name in ["secret.txt", "broken.jpg", "loop", "../photo.jpg", "missing.jpg"]:
         with pytest.raises(NotFound):
-            resolve_file("sample", "album", name)
+            resolve_file(album, name)
     with pytest.raises(NotFound):
-        resolve_file("sample", "", "album")
+        resolve_file(open_directory("Sample"), "album")
+    for unknown in ["", "album", "../album"]:
+        with pytest.raises(NotFound):
+            list_directory(unknown)
+
+    # Even a bad path in the table must not lead outside.
+    for path in ["..", "album/..", "/etc", "album\0", "album/", "album/private"]:
+        with connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO directories VALUES ('bad', 'sample', ?)",
+                (path,),
+            )
+        with pytest.raises(NotFound):
+            list_directory("bad")
+
+
+def test_a_directory_replaced_by_an_outside_link_no_longer_opens(
+    drive: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("secret")
+    (drive / "album").mkdir()
+    initialize()
+    album = open_directory("Sample", "album")
+    (drive / "album").rmdir()
+    (drive / "album").symlink_to(outside)
+
+    with pytest.raises(NotFound):
+        list_directory(album)
+    with pytest.raises(NotFound):
+        resolve_file(album, "secret.txt")
 
 
 def test_links_to_other_places_in_the_same_drive_are_followed(drive: Path) -> None:
-    (drive / "2024" / "07 Summer").mkdir(parents=True)
-    (drive / "2024" / "07 Summer" / "beach.jpg").write_bytes(b"jpg")
+    beach = drive / "2024" / "07 Summer" / "beach.jpg"
+    beach.parent.mkdir(parents=True)
+    beach.write_bytes(b"jpg")
     (drive / "favourites").mkdir()
-    (drive / "favourites" / "beach.jpg").symlink_to(
-        drive / "2024" / "07 Summer" / "beach.jpg"
-    )
-    (drive / "summer").symlink_to(drive / "2024" / "07 Summer")
+    (drive / "favourites" / "beach.jpg").symlink_to(beach)
+    (drive / "summer").symlink_to(beach.parent)
+    initialize()
 
-    assert list_directory("sample", "favourites") == [Entry("beach.jpg", False)]
-    assert (
-        resolve_file("sample", "favourites", "beach.jpg")
-        == (drive / "2024" / "07 Summer" / "beach.jpg").resolve()
-    )
-    assert Entry("summer", True) in list_directory("sample")
-    assert list_directory("sample", "summer") == [Entry("beach.jpg", False)]
+    for name in ["favourites", "summer"]:
+        directory = open_directory("Sample", name)
+        assert names(directory) == ["beach.jpg"]
+        assert resolve_file(directory, "beach.jpg") == beach.resolve()
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses such names")
+def test_names_that_are_not_utf8_are_left_out(drive: Path) -> None:
+    (drive / "2024").mkdir()
+    os.mkdir(os.fsencode(drive) + b"/caf\xe9")
+    Path(os.fsdecode(os.fsencode(drive) + b"/\xe9.jpg")).write_bytes(b"jpg")
+    initialize()
+    assert names(open_directory("Sample")) == ["2024"]
