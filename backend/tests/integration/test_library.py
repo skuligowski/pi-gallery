@@ -122,8 +122,8 @@ def test_nested_directories_and_files_open_by_id(drive: Path) -> None:
 
     year = open_directory("Sample", "2024")
     assert names(year) == ["Café", "IMG_2212.jpg"]
-    is_directory = {e.name: e.directory_id is not None for e in list_directory(year)}
-    assert is_directory == {"Café": True, "IMG_2212.jpg": False}
+    is_dir = {entry.name: entry.is_dir for entry in list_directory(year)}
+    assert is_dir == {"Café": True, "IMG_2212.jpg": False}
     cafe = open_directory("Sample", "2024", "Café")
     assert names(cafe) == ["espresso.jpg"]
     assert (

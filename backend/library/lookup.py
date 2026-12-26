@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from library.directory import find_directory, store_ids
+from library.directory import assign_ids, find_directory
 from library.drive import drives
 
 
@@ -15,6 +15,10 @@ class Entry:
     name: str
     directory_id: str | None
 
+    @property
+    def is_dir(self) -> bool:
+        return self.directory_id is not None
+
 
 class NotFound(LookupError):
     """No such drive, directory or file inside a drive."""
@@ -24,63 +28,79 @@ class DriveUnavailable(LookupError):
     """The drive's folder is missing, for example an unplugged USB drive."""
 
 
+@dataclass(frozen=True)
+class _Location:
+    """Where a directory is, e.g. "07 Summer" on a drive mounted at /drives/family."""
+
+    drive_id: str
+    drive_root: Path  # /drives/family; nothing outside it may be opened
+    stored_path: str  # 2024/07 Summer, as in the directories table
+    real_path: Path  # /drives/family/2024/07 Summer, after following links
+
+
 def list_drives() -> list[Entry]:
     """The configured drives, each with the ID of its root directory."""
-    return [Entry(drive.name, store_ids(drive.id, [""])[""]) for drive in drives()]
+    return [Entry(drive.name, assign_ids(drive.id, [""])[""]) for drive in drives()]
 
 
 def list_directory(directory_id: str) -> list[Entry]:
-    """List one directory; leaves out links that lead outside the drive."""
-    drive_id, relative, root, directory = _locate(directory_id)
-    entries = _entries(root, directory)
-    prefix = f"{relative}/" if relative else ""
-    ids = store_ids(drive_id, [prefix + name for name, is_dir in entries if is_dir])
-    return [Entry(name, ids.get(prefix + name)) for name, _ in entries]
+    """Directories, then files; leaves out links that lead outside the drive."""
+    location = _locate(directory_id)
+    directories, files = _scan_location(location)
+    prefix = f"{location.stored_path}/" if location.stored_path else ""
+    ids = assign_ids(location.drive_id, [prefix + name for name in directories])
+    return [Entry(name, ids[prefix + name]) for name in directories] + [
+        Entry(name, None) for name in files
+    ]
 
 
 def resolve_file(directory_id: str, name: str) -> Path:
     """Real path of a file listed in the directory, for reading only."""
-    _, _, root, directory = _locate(directory_id)
-    if (name, False) not in _entries(root, directory):
+    location = _locate(directory_id)
+    _, files = _scan_location(location)
+    if name not in files:
         raise NotFound(f"No file {name!r} in directory {directory_id}")
-    return (directory / name).resolve()
+    return (location.real_path / name).resolve()
 
 
-def _locate(directory_id: str) -> tuple[str, str, Path, Path]:
-    """Drive id, relative path, real drive root and real directory inside it."""
+def _locate(directory_id: str) -> _Location:
+    """Find a stored directory on disk and check that it is inside its drive."""
     found = find_directory(directory_id)
     if found is None:
         raise NotFound(f"No directory {directory_id!r}")
-    drive_id, relative = found
+    drive_id, stored_path = found
     drive = next((drive for drive in drives() if drive.id == drive_id), None)
     if drive is None:
         raise NotFound(f"No drive {drive_id!r}")
-    parts = relative.split("/") if relative else []
-    if "\0" in relative or any(part in ("", ".", "..") for part in parts):
-        raise NotFound(f"Invalid path {relative!r} in drive {drive_id}")
+    parts = stored_path.split("/") if stored_path else []
+    if "\0" in stored_path or any(part in ("", ".", "..") for part in parts):
+        raise NotFound(f"Invalid path {stored_path!r} in drive {drive_id}")
     if not drive.path.is_dir():
         raise DriveUnavailable(f"Drive {drive_id} is unavailable: {drive.path}")
-    root = drive.path.resolve()
-    directory = _real_inside(root, root.joinpath(*parts))
-    if directory is None or not directory.is_dir():
-        raise NotFound(f"No directory {relative!r} in drive {drive_id}")
-    return drive_id, relative, root, directory
+    drive_root = drive.path.resolve()
+    real_path = _real_inside(drive_root, drive_root.joinpath(*parts))
+    if real_path is None or not real_path.is_dir():
+        raise NotFound(f"No directory {stored_path!r} in drive {drive_id}")
+    return _Location(drive_id, drive_root, stored_path, real_path)
 
 
-def _entries(root: Path, directory: Path) -> list[tuple[str, bool]]:
-    """Name of each visible entry and whether it is a directory."""
-    entries: list[tuple[str, bool]] = []
-    with os.scandir(directory) as listing:
+def _scan_location(location: _Location) -> tuple[list[str], list[str]]:
+    """Names of the subdirectories and of the files, read live from disk."""
+    directories: list[str] = []
+    files: list[str] = []
+    with os.scandir(location.real_path) as listing:
         for entry in listing:
             if not _is_utf8(entry.name):
                 continue
-            if entry.is_symlink() and _real_inside(root, Path(entry.path)) is None:
+            if entry.is_symlink() and not _real_inside(
+                location.drive_root, Path(entry.path)
+            ):
                 continue
             if entry.is_dir():
-                entries.append((entry.name, True))
+                directories.append(entry.name)
             elif entry.is_file():
-                entries.append((entry.name, False))
-    return entries
+                files.append(entry.name)
+    return directories, files
 
 
 def _is_utf8(name: str) -> bool:
@@ -92,10 +112,10 @@ def _is_utf8(name: str) -> bool:
     return True
 
 
-def _real_inside(root: Path, path: Path) -> Path | None:
+def _real_inside(drive_root: Path, path: Path) -> Path | None:
     """The real path after following links, or None when it leaves the drive."""
     try:
         real = path.resolve(strict=True)
     except OSError, RuntimeError:  # broken link or link loop
         return None
-    return real if real.is_relative_to(root) else None
+    return real if real.is_relative_to(drive_root) else None
