@@ -109,6 +109,11 @@ def _create_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         "INSERT INTO settings VALUES (?, ?)", (_SECRET, secrets.token_bytes(32))
     )
+    # directories: finds the path for a directory ID; only library uses it.
+    connection.execute(
+        "CREATE TABLE directories "
+        "(id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, path TEXT NOT NULL)"
+    )
 
 
 def _has_secret(connection: sqlite3.Connection) -> bool:

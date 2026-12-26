@@ -6,6 +6,7 @@ from library.lookup import (
     Entry,
     NotFound,
     list_directory,
+    list_drives,
     resolve_file,
 )
 
@@ -16,5 +17,6 @@ __all__ = [
     "NotFound",
     "drives",
     "list_directory",
+    "list_drives",
     "resolve_file",
 ]
