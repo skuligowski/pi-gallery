@@ -19,7 +19,8 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Drive configuration and safe file lookup | Done | Web and Indexer read drives from `PI_GALLERY_DRIVES` at startup. Backend code lists drives and directories and resolves files without leaving a drive. No browsing endpoints or UI yet. | [Proposal](proposals/drive-configuration.md) · [#22](https://github.com/skuligowski/pi-gallery/pull/22) |
 | Installation secret | Done | The first start creates one random secret in the `settings` table. A database with tables but no secret stops startup. Nothing uses the secret yet. | [Proposal](proposals/installation-secret.md) · [#23](https://github.com/skuligowski/pi-gallery/pull/23) |
 | Stable directory and media links | Done | Directories have fixed IDs. Backend code lists directories and opens files by ID and file name. No link pages or endpoints yet. | [Proposal](proposals/directory-links.md) · [#24](https://github.com/skuligowski/pi-gallery/pull/24) |
-| Browse drives and folders | Planned | — | — |
+| Browse API: drives and folders | Done | The API lists drives and shows one directory with its parents, subdirectories, photos and videos, read live from disk. No browsing pages yet. | [Proposal](proposals/browse-api.md) · [#25](https://github.com/skuligowski/pi-gallery/pull/25) |
+| Browse pages: drives and folders | Planned | — | — |
 | Persistent task queue and failure handling | Planned | — | — |
 | Scan drives for new, changed and deleted media | Planned | — | — |
 | Media metadata, thumbnails and previews | Planned | — | — |
@@ -28,4 +29,4 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
-Next: a proposal for **Browse drives and folders**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to write: **Browse pages: drives and folders**. Later product ideas remain in the vision until we decide to work on them.

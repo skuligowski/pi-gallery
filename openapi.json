@@ -1,6 +1,97 @@
 {
   "components": {
     "schemas": {
+      "ApiError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ApiError",
+        "type": "object"
+      },
+      "Directory": {
+        "properties": {
+          "directories": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryLink"
+            },
+            "title": "Directories",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MediaFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryLink"
+            },
+            "title": "Parents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "parents",
+          "directories",
+          "files"
+        ],
+        "title": "Directory",
+        "type": "object"
+      },
+      "DirectoryLink": {
+        "properties": {
+          "directoryId": {
+            "title": "Directoryid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "directoryId"
+        ],
+        "title": "DirectoryLink",
+        "type": "object"
+      },
+      "Drive": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "directoryId": {
+            "title": "Directoryid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "directoryId",
+          "available"
+        ],
+        "title": "Drive",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -24,6 +115,31 @@
         ],
         "title": "HealthStatus",
         "type": "string"
+      },
+      "MediaFile": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "MediaFile",
+        "type": "object"
+      },
+      "MediaKind": {
+        "enum": [
+          "photo",
+          "video"
+        ],
+        "title": "MediaKind",
+        "type": "string"
       }
     }
   },
@@ -33,6 +149,77 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/directories/{directoryId}": {
+      "get": {
+        "operationId": "get_directory_api_directories__directoryId__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "title": "Directoryid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Directory"
+      }
+    },
+    "/api/drives": {
+      "get": {
+        "operationId": "get_drives_api_drives_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Drive"
+                  },
+                  "title": "Response Get Drives Api Drives Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Drives"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "get_health_api_health_get",

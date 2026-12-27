@@ -2,14 +2,15 @@ from enum import Enum
 from importlib.metadata import version
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+
+from app.api_model import ApiModel
 
 
 class HealthStatus(Enum):
     OK = "ok"
 
 
-class Health(BaseModel):
+class Health(ApiModel):
     status: HealthStatus
     version: str
 
