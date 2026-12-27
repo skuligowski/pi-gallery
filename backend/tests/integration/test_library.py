@@ -30,18 +30,17 @@ def set_drives(monkeypatch: pytest.MonkeyPatch, value: object) -> None:
 
 def open_directory(*names: str) -> str:
     """ID of a directory, reached only through listings: drive name, then folders."""
-    entries = list_drives()
+    ids = {d.name: d.directory_id for d in list_drives()}
     directory_id = ""
     for name in names:
-        found = next(entry for entry in entries if entry.name == name).directory_id
-        assert found is not None, f"{name} is not a directory"
-        directory_id = found
-        entries = list_directory(directory_id)
+        directory_id = ids[name]
+        ids = {d.name: d.directory_id for d in list_directory(directory_id).directories}
     return directory_id
 
 
 def names(directory_id: str) -> list[str]:
-    return sorted(entry.name for entry in list_directory(directory_id))
+    directory = list_directory(directory_id)
+    return sorted(entry.name for entry in directory.directories + directory.files)
 
 
 def drive_json(**fields: str) -> dict[str, str]:
@@ -109,7 +108,7 @@ def test_a_missing_drive_folder_starts_and_lists_as_unavailable(
     )
     assert indexer.stdout == "Hello indexer\n", indexer.stderr
     (root,) = list_drives()
-    assert root.directory_id is not None
+    assert root.available is False
     with pytest.raises(DriveUnavailable, match="usb"):
         list_directory(root.directory_id)
 
@@ -122,8 +121,8 @@ def test_nested_directories_and_files_open_by_id(drive: Path) -> None:
 
     year = open_directory("Sample", "2024")
     assert names(year) == ["Café", "IMG_2212.jpg"]
-    is_dir = {entry.name: entry.is_dir for entry in list_directory(year)}
-    assert is_dir == {"Café": True, "IMG_2212.jpg": False}
+    assert [found.name for found in list_directory(year).directories] == ["Café"]
+    assert [file.name for file in list_directory(year).files] == ["IMG_2212.jpg"]
     cafe = open_directory("Sample", "2024", "Café")
     assert names(cafe) == ["espresso.jpg"]
     assert (
@@ -175,7 +174,7 @@ def test_ids_survive_a_restart_and_a_renamed_or_remounted_drive(
     set_drives(monkeypatch, [drive_json(name="Renamed", path=str(moved))])
     code = (
         "import sys; from db import initialize; from library import list_directory; "
-        "initialize(); print([e.name for e in list_directory(sys.argv[1])])"
+        "initialize(); print([f.name for f in list_directory(sys.argv[1]).files])"
     )
     restarted = subprocess.run(
         [sys.executable, "-c", code, year], capture_output=True, text=True, timeout=10
@@ -214,18 +213,18 @@ def test_a_known_directory_opens_while_a_writer_holds_the_lock(drive: Path) -> N
 def test_lookups_never_leave_the_drive(drive: Path, tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     (outside / "private").mkdir(parents=True)
-    (outside / "secret.txt").write_text("secret")
+    (outside / "secret.jpg").write_text("secret")
     (drive / "album").mkdir()
     (drive / "album" / "photo.jpg").write_bytes(b"jpg")
-    (drive / "album" / "secret.txt").symlink_to(outside / "secret.txt")
+    (drive / "album" / "secret.jpg").symlink_to(outside / "secret.jpg")
     (drive / "album" / "private").symlink_to(outside / "private")
     (drive / "album" / "broken.jpg").symlink_to(drive / "missing.jpg")
-    (drive / "album" / "loop").symlink_to(drive / "album" / "loop")
+    (drive / "album" / "loop.jpg").symlink_to(drive / "album" / "loop.jpg")
     initialize()
 
     album = open_directory("Sample", "album")
     assert names(album) == ["photo.jpg"]
-    for name in ["secret.txt", "broken.jpg", "loop", "../photo.jpg", "missing.jpg"]:
+    for name in ["secret.jpg", "broken.jpg", "loop.jpg", "../photo.jpg", "missing.jpg"]:
         with pytest.raises(NotFound):
             resolve_file(album, name)
     with pytest.raises(NotFound):
@@ -250,7 +249,7 @@ def test_a_directory_replaced_by_an_outside_link_no_longer_opens(
 ) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "secret.txt").write_text("secret")
+    (outside / "secret.jpg").write_text("secret")
     (drive / "album").mkdir()
     initialize()
     album = open_directory("Sample", "album")
@@ -260,7 +259,7 @@ def test_a_directory_replaced_by_an_outside_link_no_longer_opens(
     with pytest.raises(NotFound):
         list_directory(album)
     with pytest.raises(NotFound):
-        resolve_file(album, "secret.txt")
+        resolve_file(album, "secret.jpg")
 
 
 def test_links_to_other_places_in_the_same_drive_are_followed(drive: Path) -> None:

@@ -1,0 +1,154 @@
+import json
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from library import NotFound, resolve_file
+
+NOT_FOUND = {"detail": "Directory not found"}
+
+
+@pytest.fixture
+def client(drive: Path) -> Iterator[TestClient]:
+    with TestClient(create_app()) as client:
+        yield client
+
+
+def get(client: TestClient, directory_id: str) -> dict[str, Any]:
+    response = client.get(f"/api/directories/{directory_id}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def open_directory(client: TestClient, drive_name: str, *names: str) -> str:
+    """ID of a directory, reached only through IDs that the API returned."""
+    drives = {d["name"]: d["directoryId"] for d in client.get("/api/drives").json()}
+    directory_id = drives[drive_name]
+    for name in names:
+        found = get(client, directory_id)["directories"]
+        directory_id = {d["name"]: d["directoryId"] for d in found}[name]
+    return directory_id
+
+
+def assert_not_found(client: TestClient, directory_id: str) -> None:
+    response = client.get(f"/api/directories/{directory_id}")
+    assert (response.status_code, response.json()) == (404, NOT_FOUND)
+
+
+def test_a_nested_directory_is_reached_from_the_drives(
+    client: TestClient, drive: Path
+) -> None:
+    summer = drive / "2024" / "07 Summer"
+    (summer / "Beach").mkdir(parents=True)
+    (summer / "IMG_1.jpg").write_bytes(b"jpg")
+    (summer / "clip.mp4").write_bytes(b"mp4")
+
+    root = open_directory(client, "Sample")
+    year = open_directory(client, "Sample", "2024")
+    directory_id = open_directory(client, "Sample", "2024", "07 Summer")
+    assert client.get("/api/drives").json() == [
+        {"name": "Sample", "directoryId": root, "available": True}
+    ]
+    assert get(client, root) == {
+        "name": "Sample",
+        "parents": [],
+        "directories": [{"name": "2024", "directoryId": year}],
+        "files": [],
+    }
+    beach = open_directory(client, "Sample", "2024", "07 Summer", "Beach")
+    directory = get(client, directory_id)
+    directory["files"].sort(key=lambda file: file["name"])
+    assert directory == {
+        "name": "07 Summer",
+        "parents": [
+            {"name": "Sample", "directoryId": root},
+            {"name": "2024", "directoryId": year},
+        ],
+        "directories": [{"name": "Beach", "directoryId": beach}],
+        "files": [
+            {"name": "IMG_1.jpg", "kind": "photo"},
+            {"name": "clip.mp4", "kind": "video"},
+        ],
+    }
+
+    (summer / "new.jpg").write_bytes(b"jpg")
+    (summer / "New").mkdir()
+    changed = get(client, directory_id)
+    assert "new.jpg" in [file["name"] for file in changed["files"]]
+    assert "New" in [found["name"] for found in changed["directories"]]
+
+
+def test_only_media_files_without_a_leading_dot_are_visible(
+    client: TestClient, drive: Path
+) -> None:
+    visible = {"IMG_1.JPG": "photo", "IMG_2.heic": "photo", "IMG_3.MOV": "video"}
+    hidden = ["notes.txt", "jpg", "._IMG_1.JPG", ".hidden.jpg"]
+    for name in [*visible, *hidden]:
+        (drive / name).write_bytes(b"data")
+    (drive / ".Trashes").mkdir()
+
+    root = open_directory(client, "Sample")
+    listed = get(client, root)
+    assert {file["name"]: file["kind"] for file in listed["files"]} == visible
+    assert listed["directories"] == []
+    for name in visible:
+        assert resolve_file(root, name) == (drive / name).resolve()
+    for name in hidden:
+        with pytest.raises(NotFound):
+            resolve_file(root, name)
+
+
+@pytest.mark.parametrize("mount_folder_stays", [True, False])
+def test_an_unplugged_drive_is_unavailable_until_it_is_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mount_folder_stays: bool
+) -> None:
+    usb, other = tmp_path / "usb", tmp_path / "other"
+    for path in [usb, other]:
+        (path / "2024").mkdir(parents=True)
+    drives = [{"id": p.name, "name": p.name, "path": str(p)} for p in [usb, other]]
+    monkeypatch.setenv("PI_GALLERY_DRIVES", json.dumps(drives))
+
+    def available() -> dict[str, bool]:
+        return {d["name"]: d["available"] for d in client.get("/api/drives").json()}
+
+    with TestClient(create_app()) as client:
+        root = open_directory(client, "usb")
+        year = open_directory(client, "usb", "2024")
+        shutil.move(usb, tmp_path / "unplugged")
+        if mount_folder_stays:
+            usb.mkdir()
+
+        assert available() == {"usb": False, "other": True}
+        assert_not_found(client, root)
+        assert_not_found(client, year)
+        assert get(client, open_directory(client, "other", "2024"))["name"] == "2024"
+
+        if mount_folder_stays:
+            usb.rmdir()
+        shutil.move(tmp_path / "unplugged", usb)
+        assert available() == {"usb": True, "other": True}
+        assert get(client, year)["name"] == "2024"
+
+
+def test_directories_that_cannot_be_opened_give_the_same_404(
+    client: TestClient, drive: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    for name in ["deleted", "unreadable"]:
+        (drive / name).mkdir()
+    deleted = open_directory(client, "Sample", "deleted")
+    unreadable = open_directory(client, "Sample", "unreadable")
+    (drive / "deleted").rmdir()
+
+    assert_not_found(client, "unknown")
+    assert_not_found(client, deleted)
+    (drive / "unreadable").chmod(0)
+    try:
+        assert_not_found(client, unreadable)
+    finally:
+        (drive / "unreadable").chmod(0o755)
+    assert "Permission denied" in caplog.text  # the cause is only in the log

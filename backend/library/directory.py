@@ -9,15 +9,10 @@ from collections.abc import Sequence
 from db import connect, installation_secret
 
 
-def assign_ids(drive_id: str, paths: Sequence[str]) -> dict[str, str]:
-    """The ID of each directory path, saved so that it can be found again."""
-    if not paths:
-        return {}
+def calculate_ids(drive_id: str, paths: Sequence[str]) -> dict[str, str]:
+    """The ID of each directory path; stores nothing."""
     secret = installation_secret()
-    id_by_path = {path: _directory_id(secret, drive_id, path) for path in paths}
-    print(f"assign_ids({drive_id}, {paths}) -> {id_by_path}")
-    _save_new(drive_id, id_by_path)
-    return id_by_path
+    return {path: _directory_id(secret, drive_id, path) for path in paths}
 
 
 def find_directory(directory_id: str) -> tuple[str, str] | None:
@@ -28,10 +23,10 @@ def find_directory(directory_id: str) -> tuple[str, str] | None:
         ).fetchone()
 
 
-def _save_new(drive_id: str, id_by_path: dict[str, str]) -> None:
+def store_paths(drive_id: str, path_by_id: dict[str, str]) -> None:
     """Write only new or differently spelled paths; otherwise take no write lock."""
-    # Two spellings of one visible name share an ID; the last one is kept.
-    path_by_id = {directory_id: path for path, directory_id in id_by_path.items()}
+    if not path_by_id:
+        return
     placeholders = ",".join("?" * len(path_by_id))
     with connect() as connection:
         saved = dict(

@@ -38,7 +38,7 @@ One Docker image contains both applications. Compose starts separate services, w
 
 `app` and `indexer` use `library`, `media` and `taskqueue`; those three use `db` and not each other. Indexer never imports HTTP code. Web may import `indexer/runs.py`, but never processing code. Package initialization must preserve that separation.
 
-Stack: Python 3.14, FastAPI/Uvicorn, React/TypeScript/Vite, CSS Modules in LESS. See [ADR-0001](adr/0001-stack.md). Generate API types from Python and commit them ([ADR-0003](adr/0003-api-contract.md)).
+Stack: Python 3.14, FastAPI/Uvicorn, React/TypeScript/Vite, CSS Modules in LESS. See [ADR-0001](adr/0001-stack.md). Generate API types from Python and commit them ([ADR-0003](adr/0003-api-contract.md)). API field and path parameter names use camelCase, such as `directoryId`; Python code keeps snake_case. All API models extend `ApiModel` in `app`, which converts the names.
 
 ## Safe file access
 
