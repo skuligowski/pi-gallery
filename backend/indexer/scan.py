@@ -1,8 +1,9 @@
-"""Saves every media file on one drive in the database."""
+"""Saves every media file on one drive and queues the missing thumbnails."""
 
+from indexer.thumbnail import can_have_thumbnail, thumbnail_key
 from library import DriveUnavailable, NotFound, list_directory, list_drives
-from media import save_files
-from taskqueue import Task, extend
+from media import names_without_thumbnail, save_files
+from taskqueue import Task, add_all, extend
 
 # Reading and saving one directory must fit in this time.
 HOLD_SECONDS = 5 * 60
@@ -38,6 +39,15 @@ def scan_drive(task: Task) -> int:
             [(file.name, file.size, file.modified_ns) for file in directory.files],
         )
         saved += len(directory.files)
+        missing = names_without_thumbnail(directory_id)
+        add_all(
+            "thumbnail",
+            [
+                thumbnail_key(directory_id, file.name)
+                for file in directory.files
+                if file.name in missing and can_have_thumbnail(file.name)
+            ],
+        )
         pending += [link.directory_id for link in directory.directories]
     if problems:
         raise ScanFailed(f"{problems[0]} (unreadable directories: {len(problems)})")

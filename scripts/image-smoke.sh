@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test for the Docker image. Starts the image `pi-gallery` with
 # docker-compose.example.yml and checks that it becomes healthy, serves the API
-# and UI, and stops with exit code 0 or 143.
+# and UI, makes thumbnails, and stops with exit code 0 or 143.
 # It is not part of scripts/check.sh, because the gates must run without Docker.
 #
 #   docker build -t pi-gallery .
@@ -45,6 +45,14 @@ script=$(echo "$page" | sed -n 's/.*<script[^>]* src="\([^"]*\.js\)".*/\1/p' | h
 [ -n "$script" ] || fail "index.html names no script"
 curl -fsS -o /dev/null "$URL$script" || fail "the script $script does not answer 200"
 echo "image-smoke: ok - the image serves the API and the UI"
+
+# Scenario: The Indexer in the image makes thumbnails
+docker run --rm --entrypoint sh -v "$PWD/sample-library/sample:/drives/sample:ro" \
+  -e PI_GALLERY_DATA_DIR=/tmp/data \
+  -e PI_GALLERY_DRIVES='[{"id": "sample", "name": "Sample", "path": "/drives/sample"}]' \
+  pi-gallery -c 'pi=/app/.venv/bin/pi-gallery; $pi indexer enqueue && $pi indexer run' \
+  | grep "thumbnails: 2 made, 0 failed" || fail "the Indexer did not make 2 thumbnails"
+echo "image-smoke: ok - the Indexer makes thumbnails"
 
 # Scenario: Stopping the container (137 means Docker had to kill it)
 "${COMPOSE[@]}" stop

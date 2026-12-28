@@ -3,7 +3,7 @@
 import sqlite3
 import time
 import uuid
-from collections.abc import Collection, Generator
+from collections.abc import Collection, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -44,6 +44,20 @@ def add(task_type: str, key: str) -> int:
             "RETURNING id",
             (task_type, key),
         ).fetchone()[0]
+
+
+def add_all(task_type: str, keys: Iterable[str]) -> None:
+    """Queue many tasks at once, leaving out those already waiting or running."""
+    rows = [(task_type, key) for key in keys]
+    if not rows:
+        return
+    with _transaction() as connection:
+        _fail_expired(connection)
+        connection.executemany(
+            "INSERT INTO queue_tasks (type, key, state) VALUES (?, ?, 'waiting') "
+            "ON CONFLICT DO NOTHING",
+            rows,
+        )
 
 
 def take(task_types: Collection[str], hold_seconds: float) -> Task | None:

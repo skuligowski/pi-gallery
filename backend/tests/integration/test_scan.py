@@ -14,6 +14,16 @@ from taskqueue import ExecutionLost, add, finish, take
 SAMPLE = Path(__file__).parents[3] / "sample-library" / "sample"
 
 
+@pytest.fixture(autouse=True)
+def no_thumbnails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The files here are not real photos; test_thumbnails.py covers thumbnails."""
+
+    def skip(task: object) -> None:
+        pass
+
+    monkeypatch.setattr(indexer.main, "save_thumbnail", skip)
+
+
 @pytest.fixture
 def usb(tmp_path: Path, drive: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A second drive, configured before the sample one."""
@@ -54,7 +64,7 @@ def saved() -> list[tuple[str, int]]:
 def tasks() -> list[tuple[str, str, str | None]]:
     with connect() as connection:
         return connection.execute(
-            "SELECT key, state, reason FROM queue_tasks ORDER BY id"
+            "SELECT key, state, reason FROM queue_tasks WHERE type = 'scan' ORDER BY id"
         ).fetchall()
 
 
@@ -75,7 +85,9 @@ def test_a_scan_saves_the_sample_library(
     )
     beach = (SAMPLE / "2024" / "07 Summer" / "beach.jpg").stat()
     with connect() as connection:
-        rows = connection.execute("SELECT * FROM media_files").fetchall()
+        rows = connection.execute(
+            "SELECT directory_id, name, size, modified_ns FROM media_files"
+        ).fetchall()
     assert (
         summer.directory_id,
         "beach.jpg",
