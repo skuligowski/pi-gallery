@@ -1,0 +1,33 @@
+@import '../styles/variables.less';
+
+.rows {
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid @color-border;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+a.row {
+  text-decoration: none;
+}
+
+.muted {
+  color: @color-muted;
+}
+
+.icon {
+  flex: none;
+}

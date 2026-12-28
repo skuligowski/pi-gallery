@@ -1,0 +1,14 @@
+.path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.8;
+
+  li {
+    display: inline;
+  }
+
+  li + li::before {
+    content: ' / ';
+  }
+}

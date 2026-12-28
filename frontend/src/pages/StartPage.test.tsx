@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StartPage } from './StartPage';
+import { renderAt } from '../testing/renderAt';
 
 afterEach(() => {
   cleanup();
@@ -25,7 +25,7 @@ describe('health-check', () => {
     async (_name, impl) => {
       vi.stubGlobal('fetch', vi.fn(impl));
 
-      render(<StartPage />);
+      renderAt('/');
 
       expect(await screen.findByText('Backend unreachable')).toBeTruthy();
       expect(screen.queryByText(/version/i)).toBeNull();
