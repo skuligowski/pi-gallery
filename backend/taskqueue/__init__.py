@@ -31,6 +31,7 @@ class RetryRefused(Exception):
 def add(task_type: str, key: str) -> int:
     """Queue a task and return its ID, or the ID of the same waiting or running one."""
     with _transaction() as connection:
+        _fail_expired(connection)
         existing = connection.execute(
             "SELECT id FROM queue_tasks "
             "WHERE type = ? AND key = ? AND state IN ('waiting', 'running')",
@@ -48,31 +49,31 @@ def add(task_type: str, key: str) -> int:
 def take(task_types: Collection[str], hold_seconds: float) -> Task | None:
     """Mark the oldest waiting task of these types running, for a limited time."""
     with _transaction() as connection:
-        now = time.time()
-        connection.execute(
-            "UPDATE queue_tasks SET state = 'failed', reason = 'execution lost' "
-            "WHERE state = 'running' AND expires_at <= ?",
-            (now,),
-        )
+        _fail_expired(connection)
         marks = ", ".join("?" * len(task_types))
         row = connection.execute(
             "UPDATE queue_tasks SET state = 'running', attempt = ?, expires_at = ? "
             "WHERE id = (SELECT id FROM queue_tasks "
             f"WHERE state = 'waiting' AND type IN ({marks}) ORDER BY id LIMIT 1) "
             "RETURNING id, type, key, attempt",
-            (uuid.uuid4().hex, now + hold_seconds, *task_types),
+            (uuid.uuid4().hex, time.time() + hold_seconds, *task_types),
         ).fetchone()
         return Task(*row) if row else None
 
 
+def extend(task: Task, hold_seconds: float) -> None:
+    """Hold a task for this long from now; raise ExecutionLost when it is lost."""
+    _update_held(task, "expires_at = ?", (time.time() + hold_seconds,))
+
+
 def finish(task: Task) -> None:
     """Mark a held task done; raise ExecutionLost when it is no longer held."""
-    _end(task, "done", None)
+    _update_held(task, "state = 'done'", ())
 
 
 def fail(task: Task, reason: str) -> None:
     """Mark a held task failed; raise ExecutionLost when it is no longer held."""
-    _end(task, "failed", reason)
+    _update_held(task, "state = 'failed', reason = ?", (reason,))
 
 
 def retry(task_id: int) -> None:
@@ -92,12 +93,20 @@ def retry(task_id: int) -> None:
             raise RetryRefused(f"Task {task_id} is not failed")
 
 
-def _end(task: Task, state: str, reason: str | None) -> None:
+def _fail_expired(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "UPDATE queue_tasks SET state = 'failed', reason = 'execution lost' "
+        "WHERE state = 'running' AND expires_at <= ?",
+        (time.time(),),
+    )
+
+
+def _update_held(task: Task, change: str, values: tuple[str | float, ...]) -> None:
     with _transaction() as connection:
         changed = connection.execute(
-            "UPDATE queue_tasks SET state = ?, reason = ? "
+            f"UPDATE queue_tasks SET {change} "
             "WHERE id = ? AND state = 'running' AND attempt = ? AND expires_at > ?",
-            (state, reason, task.id, task.attempt, time.time()),
+            (*values, task.id, task.attempt, time.time()),
         ).rowcount
         if not changed:
             raise ExecutionLost(f"Task {task.id} is no longer held by this attempt")

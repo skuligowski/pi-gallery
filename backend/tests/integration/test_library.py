@@ -77,13 +77,13 @@ def test_invalid_drive_configuration_names_the_problem(
     assert problem in str(error.value)
 
 
-@pytest.mark.parametrize("command", ["web", "indexer"])
+@pytest.mark.parametrize("command", ["web", "indexer run"])
 def test_invalid_drive_configuration_stops_startup(
     monkeypatch: pytest.MonkeyPatch, data_dir: Path, command: str
 ) -> None:
     set_drives(monkeypatch, [])
     result = subprocess.run(
-        [str(COMMAND), command],
+        [str(COMMAND), *command.split()],
         capture_output=True,
         text=True,
         timeout=10,
@@ -92,7 +92,7 @@ def test_invalid_drive_configuration_stops_startup(
     assert result.returncode != 0
     assert "PI_GALLERY_DRIVES" in result.stderr
     assert "Application startup complete" not in result.stderr
-    assert "Hello indexer" not in result.stdout
+    assert "No tasks are waiting" not in result.stdout
     assert not data_dir.exists()
 
 
@@ -104,9 +104,9 @@ def test_a_missing_drive_folder_starts_and_lists_as_unavailable(
     with TestClient(create_app()) as client:
         assert client.get("/api/health").status_code == 200
     indexer = subprocess.run(
-        [str(COMMAND), "indexer"], capture_output=True, text=True, timeout=10
+        [str(COMMAND), "indexer", "run"], capture_output=True, text=True, timeout=10
     )
-    assert indexer.stdout == "Hello indexer\n", indexer.stderr
+    assert indexer.stdout == "No tasks are waiting\n", indexer.stderr
     (root,) = list_drives()
     assert root.available is False
     with pytest.raises(DriveUnavailable, match="usb"):
@@ -262,19 +262,18 @@ def test_a_directory_replaced_by_an_outside_link_no_longer_opens(
         resolve_file(album, "secret.jpg")
 
 
-def test_links_to_other_places_in_the_same_drive_are_followed(drive: Path) -> None:
-    beach = drive / "2024" / "07 Summer" / "beach.jpg"
-    beach.parent.mkdir(parents=True)
+def test_links_on_a_drive_are_ignored(drive: Path) -> None:
+    beach = drive / "2024" / "beach.jpg"
+    beach.parent.mkdir()
     beach.write_bytes(b"jpg")
-    (drive / "favourites").mkdir()
-    (drive / "favourites" / "beach.jpg").symlink_to(beach)
+    (drive / "favourite.jpg").symlink_to(beach)
     (drive / "summer").symlink_to(beach.parent)
     initialize()
 
-    for name in ["favourites", "summer"]:
-        directory = open_directory("Sample", name)
-        assert names(directory) == ["beach.jpg"]
-        assert resolve_file(directory, "beach.jpg") == beach.resolve()
+    root = open_directory("Sample")
+    assert names(root) == ["2024"]
+    with pytest.raises(NotFound):
+        resolve_file(root, "favourite.jpg")
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses such names")
