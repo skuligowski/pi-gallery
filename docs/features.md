@@ -24,11 +24,12 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Persistent task queue and failure handling | Done | Backend code adds, takes, finishes, fails and retries tasks stored in the database. A task whose Indexer died is marked failed when the next task is taken. | [Proposal](proposals/task-queue.md) · [#27](https://github.com/skuligowski/pi-gallery/pull/27) |
 | Scan drives for new and changed media | Done | `pi-gallery indexer enqueue` queues a scan of every drive and `indexer run` saves the name, size and modification time of each photo and video. Files deleted from a drive stay in the table. The pages do not use it yet. | [Proposal](proposals/scan-drives.md) · [#28](https://github.com/skuligowski/pi-gallery/pull/28) |
 | Thumbnails for photos | Done | `pi-gallery indexer run` also makes a 400 × 400 WebP thumbnail of every new or changed JPG photo. Photos that failed are tried again by the next scan. The pages do not show thumbnails yet. | [Proposal](proposals/photo-thumbnails.md) · [#29](https://github.com/skuligowski/pi-gallery/pull/29) |
+| Thumbnail grid | Proposed | — | [Proposal](proposals/thumbnail-grid.md) |
 | Media metadata, video thumbnails and previews | Planned | — | — |
 | Notice deleted media while scanning | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
-| Thumbnail grid and photo viewer | Planned | — | — |
+| Full-screen photo viewer | Planned | — | — |
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
-Next proposal to write: **Thumbnail grid**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to review: **Thumbnail grid**. Later product ideas remain in the vision until we decide to work on them.
