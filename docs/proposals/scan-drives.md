@@ -50,7 +50,7 @@ These parts wait for later proposals:
 - The new `media` module owns `media_files` and uses only `db`. `indexer` connects `library`, `media` and `taskqueue`, as [architecture.md](../architecture.md) describes. Create the table in `db`, next to the others.
 - `library` returns the size and modification time of each file. The API does not change.
 - Save one directory in one short transaction. Never read a drive inside a transaction.
-- Scan each real directory only once, so a link to a parent directory cannot make the scan run forever.
+- Ignore symbolic links on a drive, both when browsing and scanning, so the two always agree and a link cannot make the scan run forever. This replaces the rule in [Drive configuration](drive-configuration.md) that links inside the same drive are listed. A linked directory can be added as its own drive instead.
 - Hold a task for five minutes at a time. Reading one directory must fit in that time.
 - `scripts/dev-indexer.sh` passes its arguments on, for example `scripts/dev-indexer.sh run`.
 - Tests that wait for the greeting use the new commands instead, and keep checking the same startup behavior.
@@ -64,7 +64,7 @@ These parts wait for later proposals:
 - Running `enqueue` twice before `run` gives one scan per drive.
 - With one drive unavailable, its task fails with a clear reason, the other drive is scanned, and rows saved earlier for the unavailable drive are still there.
 - An unreadable directory fails the task and is named in the reason, while files in the other directories are saved.
-- A link to a parent directory does not make the scan run forever.
+- Links on a drive are not listed and not scanned, and a link to a parent directory does not make the scan run forever.
 - A scan that extends its task can run longer than one time limit. A scan whose task is lost stops and does not mark it done.
 - After a crash, once the time has run out, `enqueue` adds a new scan.
 - Ctrl+C leaves the task failed with the reason `stopped`.

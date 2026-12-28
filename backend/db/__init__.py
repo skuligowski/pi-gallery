@@ -124,6 +124,12 @@ def _create_schema(connection: sqlite3.Connection) -> None:
         "CREATE UNIQUE INDEX queue_tasks_active ON queue_tasks (type, key) "
         "WHERE state IN ('waiting', 'running')"
     )
+    # media_files: every photo and video the Indexer found; only media uses it.
+    connection.execute(
+        "CREATE TABLE media_files "
+        "(directory_id TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, "
+        "modified_ns INTEGER NOT NULL, PRIMARY KEY (directory_id, name))"
+    )
 
 
 def _has_secret(connection: sqlite3.Connection) -> bool:

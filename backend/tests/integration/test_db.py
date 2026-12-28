@@ -14,7 +14,7 @@ from app.main import create_app
 
 COMMAND = Path(__file__).parents[2] / ".venv/bin/pi-gallery"
 TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table'"
-NEW_TABLES = [("settings",), ("directories",), ("queue_tasks",)]
+NEW_TABLES = [("settings",), ("directories",), ("queue_tasks",), ("media_files",)]
 
 
 def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
@@ -116,7 +116,7 @@ def test_startup_waits_for_a_writer_but_has_a_deadline(
     with closing(sqlite3.connect(data_dir / "gallery.sqlite3")) as holder:
         holder.execute("BEGIN IMMEDIATE")
         with subprocess.Popen(
-            [str(COMMAND), "indexer"],
+            [str(COMMAND), "indexer", "run"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -131,18 +131,18 @@ def test_startup_waits_for_a_writer_but_has_a_deadline(
                 assert time.monotonic() - started < 7
                 if release_lock:
                     assert process.returncode == 0, error
-                    assert output == "Hello indexer\n"
+                    assert output == "No tasks are waiting\n"
                 else:
                     assert process.returncode != 0
                     assert "locked" in error.lower()
                     assert "gallery.sqlite3" in error
-                    assert "Hello indexer" not in output
+                    assert "No tasks are waiting" not in output
             finally:
                 if process.poll() is None:
                     process.kill()
 
 
-@pytest.mark.parametrize("command", ["web", "indexer"])
+@pytest.mark.parametrize("command", ["web", "indexer run"])
 def test_a_database_of_another_app_fails_startup_without_changes(
     data_dir: Path, command: str
 ) -> None:
@@ -153,7 +153,7 @@ def test_a_database_of_another_app_fails_startup_without_changes(
         connection.execute("CREATE TABLE keep (value TEXT)")
         connection.execute("INSERT INTO keep VALUES ('saved')")
     result = subprocess.run(
-        [str(COMMAND), command],
+        [str(COMMAND), *command.split()],
         capture_output=True,
         text=True,
         timeout=10,
@@ -162,13 +162,13 @@ def test_a_database_of_another_app_fails_startup_without_changes(
     assert result.returncode != 0
     assert "installation secret is missing" in result.stderr
     assert "Application startup complete" not in result.stderr
-    assert "Hello indexer" not in result.stdout
+    assert "No tasks are waiting" not in result.stdout
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute("SELECT * FROM keep").fetchall() == [("saved",)]
 
 
 @pytest.mark.parametrize("problem", ["missing", "file", "unwritable"])
-@pytest.mark.parametrize("command", ["web", "indexer"])
+@pytest.mark.parametrize("command", ["web", "indexer run"])
 def test_invalid_configuration_prevents_application_startup(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch, problem: str, command: str
 ) -> None:
@@ -180,7 +180,7 @@ def test_invalid_configuration_prevents_application_startup(
         data_dir.mkdir(mode=0o500)
     try:
         result = subprocess.run(
-            [str(COMMAND), command],
+            [str(COMMAND), *command.split()],
             capture_output=True,
             text=True,
             timeout=10,
@@ -191,7 +191,7 @@ def test_invalid_configuration_prevents_application_startup(
             "PI_GALLERY_DATA_DIR" if problem == "missing" else str(data_dir)
         ) in result.stderr
         assert "Application startup complete" not in result.stderr
-        assert "Hello indexer" not in result.stdout
+        assert "No tasks are waiting" not in result.stdout
     finally:
         if problem == "unwritable":
             data_dir.chmod(0o700)
@@ -242,7 +242,7 @@ def test_the_installation_secret_is_created_once_and_kept(data_dir: Path) -> Non
         ]
 
 
-@pytest.mark.parametrize("command", ["web", "indexer"])
+@pytest.mark.parametrize("command", ["web", "indexer run"])
 def test_a_missing_secret_stops_startup_without_changes(
     data_dir: Path, command: str
 ) -> None:
@@ -255,7 +255,7 @@ def test_a_missing_secret_stops_startup_without_changes(
         connection.execute("CREATE TABLE keep (value TEXT)")
         connection.execute("INSERT INTO keep VALUES ('saved')")
     result = subprocess.run(
-        [str(COMMAND), command],
+        [str(COMMAND), *command.split()],
         capture_output=True,
         text=True,
         timeout=10,
@@ -264,7 +264,7 @@ def test_a_missing_secret_stops_startup_without_changes(
     assert result.returncode != 0
     assert "installation secret is missing" in result.stderr
     assert "Application startup complete" not in result.stderr
-    assert "Hello indexer" not in result.stdout
+    assert "No tasks are waiting" not in result.stdout
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute("SELECT * FROM keep").fetchall() == [("saved",)]
         assert connection.execute("SELECT * FROM settings").fetchall() == []

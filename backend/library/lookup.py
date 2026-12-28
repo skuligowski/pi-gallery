@@ -20,10 +20,13 @@ class DirectoryLink:
 class MediaFile:
     name: str
     kind: MediaKind
+    size: int  # bytes
+    modified_ns: int  # since 1970
 
 
 @dataclass(frozen=True)
 class DriveRoot:
+    drive_id: str
     name: str
     directory_id: str
     available: bool
@@ -60,7 +63,9 @@ def list_drives() -> list[DriveRoot]:
     for drive in drives():
         links = _directory_links(drive, [""])
         _store_directory_ids(drive, links)
-        roots.append(DriveRoot(drive.name, links[0].directory_id, _is_available(drive)))
+        roots.append(
+            DriveRoot(drive.id, drive.name, links[0].directory_id, _is_available(drive))
+        )
     return roots
 
 
@@ -151,14 +156,18 @@ def _scan_location(location: _Location) -> tuple[list[DirectoryLink], list[Media
                 # macOS leaves files like ._IMG_1.jpg, which are not photos.
                 if entry.name.startswith(".") or not _is_utf8(entry.name):
                     continue
-                if entry.is_symlink() and not _real_inside(
-                    location.drive, Path(entry.path)
-                ):
+                if entry.is_symlink():
                     continue
                 if entry.is_dir():
                     paths.append(str(PurePosixPath(location.stored_path, entry.name)))
                 elif entry.is_file() and (kind := media_kind(entry.name)):
-                    files.append(MediaFile(entry.name, kind))
+                    try:
+                        stat = entry.stat()
+                    except FileNotFoundError:  # deleted a moment ago
+                        continue
+                    files.append(
+                        MediaFile(entry.name, kind, stat.st_size, stat.st_mtime_ns)
+                    )
     except OSError as error:
         raise DriveUnavailable(f"Cannot read {location.real_path}: {error}") from error
     return _directory_links(location.drive, paths), files

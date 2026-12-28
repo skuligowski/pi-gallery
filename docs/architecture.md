@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing, the task queue and an Indexer greeting skeleton. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; indexing work is not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing, the task queue and an Indexer that scans the drives for media files. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; reading metadata and creating thumbnails are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -42,7 +42,7 @@ Stack: Python 3.14, FastAPI/Uvicorn, React/TypeScript/Vite, React Router in "dat
 
 ## Safe file access
 
-Originals are never modified. `library` resolves a directory ID and accepts only file names present in its live listing. After following symlinks, every path must remain inside its configured drive. Outside links are not listed, scanned or served.
+Originals are never modified. `library` resolves a directory ID and accepts only file names present in its live listing. After following symlinks, every path must remain inside its configured drive. Symbolic links on a drive are not listed, scanned or served.
 
 API and media routes start with `/api`. UI routes fall back to `index.html`; missing `/assets/` files get 404, and unknown API routes get JSON 404. Vite forwards `/api` during development.
 
@@ -105,12 +105,12 @@ Rebuild derived metadata and images through the queue while browsing remains usa
 
 ## Deployment
 
-Web runs with `pi-gallery web` or `scripts/dev-be.sh`. For now, `pi-gallery indexer` only prints `Hello indexer` and exits; the Indexer subcommands below remain planned. In development, `scripts/dev-indexer.sh` runs it on the same `.dev-data` as Web, and `scripts/dev-ui.sh` runs Vite.
+Web runs with `pi-gallery web` or `scripts/dev-be.sh`. `indexer enqueue` and `indexer run` work today; the other Indexer commands below remain planned. `enqueue` adds one scan task per drive. In development, `scripts/dev-indexer.sh enqueue` and `scripts/dev-indexer.sh run` use it on the same `.dev-data` as Web, and `scripts/dev-ui.sh` runs Vite.
 
 | Command | Purpose |
 | --- | --- |
 | `pi-gallery web` | Run API and built UI |
-| `pi-gallery indexer enqueue` | Create or return the unfinished indexing run |
+| `pi-gallery indexer enqueue` | Queue a scan of every drive; add nothing for a scan already waiting or running |
 | `pi-gallery indexer run` | Process claimable work, then exit |
 | `pi-gallery indexer run --once` | Process at most one task |
 | `pi-gallery indexer run --watch` | Keep polling, sleeping between empty checks |

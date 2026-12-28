@@ -4,7 +4,16 @@ import sys
 import pytest
 
 from db import connect, initialize
-from taskqueue import ExecutionLost, RetryRefused, add, fail, finish, retry, take
+from taskqueue import (
+    ExecutionLost,
+    RetryRefused,
+    add,
+    extend,
+    fail,
+    finish,
+    retry,
+    take,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -111,6 +120,27 @@ def test_a_task_whose_time_ran_out_is_lost_to_its_old_attempt() -> None:
         fail(old, "late")
     assert state(task_id) == ("running", None)
     finish(new)
+
+
+def test_extending_sets_a_new_time_limit_until_the_task_is_lost() -> None:
+    task_id = add("scan", "photos")
+    task = take(["scan"], 60)
+    assert task is not None
+    extend(task, 60)
+    assert take(["scan"], 60) is None
+    assert state(task_id) == ("running", None)
+
+    extend(task, 0)
+    with pytest.raises(ExecutionLost):
+        extend(task, 60)
+
+
+def test_adding_the_work_of_a_dead_task_queues_it_again() -> None:
+    dead = add("scan", "photos")
+    assert take(["scan"], 0) is not None
+
+    assert add("scan", "photos") != dead
+    assert state(dead) == ("failed", "execution lost")
 
 
 def test_tasks_survive_a_restart() -> None:

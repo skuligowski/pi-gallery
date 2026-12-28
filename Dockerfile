@@ -21,6 +21,7 @@ COPY backend/indexer ./indexer
 COPY backend/library ./library
 COPY backend/taskqueue ./taskqueue
 COPY backend/main.py ./main.py
+COPY backend/media ./media
 RUN uv sync --locked --no-dev --no-editable
 
 # 3. The image that runs: no uv, no Node, no build tools.
