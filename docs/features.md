@@ -22,11 +22,12 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Browse API: drives and folders | Done | The API lists drives and shows one directory with its parents, subdirectories, photos and videos, read live from disk. | [Proposal](proposals/browse-api.md) · [#25](https://github.com/skuligowski/pi-gallery/pull/25) |
 | Browse pages: drives and folders | Done | The start page lists the drives. Each directory has its own address and shows its path, subdirectories, photos and videos by name. Files cannot be opened yet and there are no thumbnails. | [Proposal](proposals/browse-pages.md) · [#26](https://github.com/skuligowski/pi-gallery/pull/26) |
 | Persistent task queue and failure handling | Done | Backend code adds, takes, finishes, fails and retries tasks stored in the database. A task whose Indexer died is marked failed when the next task is taken. Nothing uses the queue yet. | [Proposal](proposals/task-queue.md) · [#27](https://github.com/skuligowski/pi-gallery/pull/27) |
-| Scan drives for new, changed and deleted media | Planned | — | — |
+| Scan drives for new and changed media | Proposed | — | [Proposal](proposals/scan-drives.md) |
+| Notice deleted media while scanning | Planned | — | — |
 | Media metadata, thumbnails and previews | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
 | Thumbnail grid and photo viewer | Planned | — | — |
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
-Next proposal to write: **Scan drives for new, changed and deleted media**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to review: **Scan drives for new and changed media**. Later product ideas remain in the vision until we decide to work on them.
