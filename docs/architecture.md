@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command and an Indexer greeting skeleton. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; SQLite, the queue and indexing work are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing, the task queue and an Indexer greeting skeleton. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; indexing work is not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 

@@ -114,6 +114,16 @@ def _create_schema(connection: sqlite3.Connection) -> None:
         "CREATE TABLE directories "
         "(id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, path TEXT NOT NULL)"
     )
+    # queue_tasks: work for the Indexer; only taskqueue uses it.
+    connection.execute(
+        "CREATE TABLE queue_tasks "
+        "(id INTEGER PRIMARY KEY, type TEXT NOT NULL, key TEXT NOT NULL, "
+        "state TEXT NOT NULL, attempt TEXT, expires_at REAL, reason TEXT)"
+    )
+    connection.execute(
+        "CREATE UNIQUE INDEX queue_tasks_active ON queue_tasks (type, key) "
+        "WHERE state IN ('waiting', 'running')"
+    )
 
 
 def _has_secret(connection: sqlite3.Connection) -> bool:

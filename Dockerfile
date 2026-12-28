@@ -19,6 +19,7 @@ COPY backend/app ./app
 COPY backend/db ./db
 COPY backend/indexer ./indexer
 COPY backend/library ./library
+COPY backend/taskqueue ./taskqueue
 COPY backend/main.py ./main.py
 RUN uv sync --locked --no-dev --no-editable
 
