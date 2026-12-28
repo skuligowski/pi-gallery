@@ -14,7 +14,7 @@ from app.main import create_app
 
 COMMAND = Path(__file__).parents[2] / ".venv/bin/pi-gallery"
 TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table'"
-NEW_TABLES = [("settings",), ("directories",)]
+NEW_TABLES = [("settings",), ("directories",), ("queue_tasks",)]
 
 
 def test_connections_preserve_data_and_enforce_settings(data_dir: Path) -> None:
