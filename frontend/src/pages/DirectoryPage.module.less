@@ -12,3 +12,18 @@
     content: ' / ';
   }
 }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  // From edge to edge on a phone: cancels the padding of the page.
+  margin: 16px -16px;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 600px) {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    margin: 16px 0;
+  }
+}

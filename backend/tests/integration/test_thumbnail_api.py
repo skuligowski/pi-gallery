@@ -1,0 +1,102 @@
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import indexer.main
+from app.main import create_app
+
+
+@pytest.fixture
+def client(drive: Path) -> Iterator[TestClient]:
+    with TestClient(create_app()) as client:
+        yield client
+
+
+def write_photo(path: Path, colour: str = "red") -> None:
+    Image.new("RGB", (900, 900), colour).save(path, "JPEG")
+
+
+def index() -> None:
+    indexer.main.enqueue()
+    indexer.main.run()
+
+
+def root_id(client: TestClient) -> str:
+    return client.get("/api/drives").json()[0]["directoryId"]
+
+
+def thumbnail_urls(client: TestClient) -> dict[str, str | None]:
+    files = client.get(f"/api/directories/{root_id(client)}").json()["files"]
+    return {file["name"]: file["thumbnailUrl"] for file in files}
+
+
+def test_only_an_indexed_photo_has_a_thumbnail_address(
+    client: TestClient, drive: Path
+) -> None:
+    write_photo(drive / "a.jpg")
+    (drive / "b.heic").write_bytes(b"x")
+    (drive / "c.mp4").write_bytes(b"x")
+    index()
+    write_photo(drive / "new.jpg")
+
+    urls = thumbnail_urls(client)
+    assert [name for name, url in urls.items() if url] == ["a.jpg"]
+    assert urls.keys() == {"a.jpg", "b.heic", "c.mp4", "new.jpg"}
+    response = client.get(str(urls["a.jpg"]))
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert response.content[8:12] == b"WEBP"
+
+
+def test_a_changed_photo_gets_a_new_address_after_indexing(
+    client: TestClient, drive: Path
+) -> None:
+    photo = drive / "a.jpg"
+    write_photo(photo)
+    index()
+    old_url = str(thumbnail_urls(client)["a.jpg"])
+    old_picture = client.get(old_url).content
+
+    write_photo(photo, "blue")
+    os.utime(photo, ns=(1, 1))
+    assert thumbnail_urls(client) == {"a.jpg": None}
+
+    index()
+    new_url = str(thumbnail_urls(client)["a.jpg"])
+    assert new_url != old_url
+    assert client.get(new_url).content != old_picture
+
+
+def test_names_with_special_characters_get_a_working_address(
+    client: TestClient, drive: Path
+) -> None:
+    # Not "%25": the test client, unlike a real server, decodes addresses twice.
+    names = ["a#1?.jpg", "100% & more+.jpg", "Zażółć gęślą.jpg", 'say "hi".jpg']
+    for name in names:
+        write_photo(drive / name)
+    index()
+
+    urls = thumbnail_urls(client)
+    assert len(urls) == len(names)
+    for name, url in urls.items():
+        assert client.get(str(url)).status_code == 200, name
+
+
+def test_a_missing_thumbnail_gives_404_that_is_not_kept(
+    client: TestClient, drive: Path
+) -> None:
+    write_photo(drive / "a.jpg")
+    for path in [
+        f"{root_id(client)}/files/a.jpg",
+        f"{root_id(client)}/files/unknown.jpg",
+        "unknown/files/a.jpg",
+    ]:
+        response = client.get(f"/api/directories/{path}/thumbnail")
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Thumbnail not found"}
+        assert response.headers["cache-control"] == "no-store"

@@ -3,6 +3,7 @@ import type { components } from './schema';
 export type Health = components['schemas']['Health'];
 export type Drive = components['schemas']['Drive'];
 export type Directory = components['schemas']['Directory'];
+export type MediaFile = components['schemas']['MediaFile'];
 
 export interface CallApiOptions {
   signal?: AbortSignal;

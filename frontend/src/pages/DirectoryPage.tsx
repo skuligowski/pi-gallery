@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { BusinessError, type Directory, getDirectory } from '../api/client';
 import { useLoader } from '../api/useLoader';
+import { MediaTile } from '../components/MediaTile/MediaTile';
 import { Page } from '../components/Page/Page';
 import { Unreachable } from '../components/Unreachable';
 import { sortByName } from '../sortByName';
@@ -34,7 +35,7 @@ export function DirectoryPage(): React.JSX.Element {
   }
   const path = directory ?? linkPath;
   return (
-    <Page title={path?.name}>
+    <Page title={path?.name} wide>
       <PathNav path={path} />
       {!directory && !error && <p>Loading…</p>}
       {error && <Unreachable onRetry={() => loadDirectory(directoryId)} />}
@@ -84,34 +85,39 @@ function DirectoryContent({
     return <p>No photos or videos here</p>;
   }
   return (
-    <ul className={rows.rows}>
-      {sortByName(directories).map((directory) => (
-        <li key={directory.directoryId}>
-          <Link
-            className={rows.row}
-            to={`/library/${directory.directoryId}`}
-            state={
-              {
-                name: directory.name,
-                parents: [...parents, { name, directoryId }],
-              } satisfies DirectoryPath
-            }
-          >
-            <FolderIcon />
-            <span className={rows.name}>{directory.name}</span>
-            <span aria-hidden="true">›</span>
-          </Link>
-        </li>
-      ))}
-      {sortByName(files).map((file) => (
-        <li key={file.name} className={rows.row}>
-          <span className={rows.name}>{file.name}</span>
-          <span className={rows.muted}>
-            {file.kind === 'photo' ? 'Photo' : 'Video'}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {directories.length > 0 && (
+        <ul className={rows.rows}>
+          {sortByName(directories).map((directory) => (
+            <li key={directory.directoryId}>
+              <Link
+                className={rows.row}
+                to={`/library/${directory.directoryId}`}
+                state={
+                  {
+                    name: directory.name,
+                    parents: [...parents, { name, directoryId }],
+                  } satisfies DirectoryPath
+                }
+              >
+                <FolderIcon />
+                <span className={rows.name}>{directory.name}</span>
+                <span aria-hidden="true">›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {files.length > 0 && (
+        <ul className={styles.grid}>
+          {sortByName(files).map((file) => (
+            <li key={file.name}>
+              <MediaTile file={file} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

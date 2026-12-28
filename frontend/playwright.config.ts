@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const backendUrl = 'http://127.0.0.1:18000';
+const piGallery = '../backend/.venv/bin/pi-gallery';
 const uiUrl = 'http://127.0.0.1:15173';
 const gracefulShutdown = { signal: 'SIGTERM', timeout: 5000 } as const;
 const dataDir = mkdtempSync(join(tmpdir(), 'pi-gallery-e2e-'));
@@ -30,7 +31,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: '../backend/.venv/bin/pi-gallery web',
+      // The thumbnails are made before the tests start.
+      command: `${piGallery} indexer enqueue && ${piGallery} indexer run && exec ${piGallery} web`,
       env: {
         PI_GALLERY_HOST: '127.0.0.1',
         PI_GALLERY_PORT: '18000',
