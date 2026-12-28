@@ -22,8 +22,8 @@ const summer: Directory = {
     { name: '2', directoryId: 'd2' },
   ],
   files: [
-    { name: '1.mp4', kind: 'video' },
-    { name: '0.jpg', kind: 'photo' },
+    { name: '1.mp4', kind: 'video', thumbnailUrl: null },
+    { name: '0.jpg', kind: 'photo', thumbnailUrl: null },
   ],
 };
 const empty: Directory = {
@@ -50,8 +50,9 @@ function stubApi(answers: Record<string, unknown>): void {
 }
 
 const rowTexts = () =>
-  within(screen.getAllByRole('list').at(-1) as HTMLElement)
+  within(screen.getByRole('main'))
     .getAllByRole('listitem')
+    .filter((row) => !row.closest('nav'))
     .map((row) => row.textContent);
 
 const pathTexts = () =>
@@ -102,8 +103,33 @@ describe('directory page', () => {
     renderAt('/library/summer');
 
     await screen.findByText('0.jpg');
-    expect(rowTexts()).toEqual(['2›', '10›', '0.jpgPhoto', '1.mp4Video']);
+    expect(rowTexts()).toEqual(['2›', '10›', '0.jpg', '1.mp4']);
     await waitFor(() => expect(document.title).toBe('07 Summer'));
+  });
+
+  it('shows a thumbnail as a picture, and an icon with the name without one', async () => {
+    const thumbnailUrl = '/api/directories/x/files/a.jpg/thumbnail?v=1';
+    stubApi({
+      '/api/directories/x': {
+        ...empty,
+        files: [
+          { name: 'a.jpg', kind: 'photo', thumbnailUrl },
+          { name: 'b.heic', kind: 'photo', thumbnailUrl: null },
+          { name: 'c.mp4', kind: 'video', thumbnailUrl: null },
+        ],
+      },
+    });
+    renderAt('/library/x');
+
+    const picture = await screen.findByRole('img', { name: 'a.jpg' });
+    expect(picture.getAttribute('src')).toBe(thumbnailUrl);
+    expect(picture.getAttribute('loading')).toBe('lazy');
+    expect(rowTexts()).toEqual(['', 'b.heic', 'c.mp4']);
+    expect(screen.getByRole('img', { name: 'Photo' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Video' })).toBeTruthy();
+
+    fireEvent.error(picture);
+    expect(rowTexts()).toEqual(['a.jpg', 'b.heic', 'c.mp4']);
   });
 
   it('links every parent in the path, in order', async () => {

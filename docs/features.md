@@ -20,11 +20,11 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Installation secret | Done | The first start creates one random secret in the `settings` table. A database with tables but no secret stops startup. Nothing uses the secret yet. | [Proposal](proposals/installation-secret.md) · [#23](https://github.com/skuligowski/pi-gallery/pull/23) |
 | Stable directory and media links | Done | Directories have fixed IDs. Backend code lists directories and opens files by ID and file name. No link pages or endpoints yet. | [Proposal](proposals/directory-links.md) · [#24](https://github.com/skuligowski/pi-gallery/pull/24) |
 | Browse API: drives and folders | Done | The API lists drives and shows one directory with its parents, subdirectories, photos and videos, read live from disk. | [Proposal](proposals/browse-api.md) · [#25](https://github.com/skuligowski/pi-gallery/pull/25) |
-| Browse pages: drives and folders | Done | The start page lists the drives. Each directory has its own address and shows its path, subdirectories, photos and videos by name. Files cannot be opened yet and there are no thumbnails. | [Proposal](proposals/browse-pages.md) · [#26](https://github.com/skuligowski/pi-gallery/pull/26) |
+| Browse pages: drives and folders | Done | The start page lists the drives. Each directory has its own address and shows its path, subdirectories, photos and videos by name. Files cannot be opened yet. | [Proposal](proposals/browse-pages.md) · [#26](https://github.com/skuligowski/pi-gallery/pull/26) |
 | Persistent task queue and failure handling | Done | Backend code adds, takes, finishes, fails and retries tasks stored in the database. A task whose Indexer died is marked failed when the next task is taken. | [Proposal](proposals/task-queue.md) · [#27](https://github.com/skuligowski/pi-gallery/pull/27) |
 | Scan drives for new and changed media | Done | `pi-gallery indexer enqueue` queues a scan of every drive and `indexer run` saves the name, size and modification time of each photo and video. Files deleted from a drive stay in the table. The pages do not use it yet. | [Proposal](proposals/scan-drives.md) · [#28](https://github.com/skuligowski/pi-gallery/pull/28) |
-| Thumbnails for photos | Done | `pi-gallery indexer run` also makes a 400 × 400 WebP thumbnail of every new or changed JPG photo. Photos that failed are tried again by the next scan. The pages do not show thumbnails yet. | [Proposal](proposals/photo-thumbnails.md) · [#29](https://github.com/skuligowski/pi-gallery/pull/29) |
-| Thumbnail grid | Proposed | — | [Proposal](proposals/thumbnail-grid.md) |
+| Thumbnails for photos | Done | `pi-gallery indexer run` also makes a 400 × 400 WebP thumbnail of every new or changed JPG photo. Photos that failed are tried again by the next scan. | [Proposal](proposals/photo-thumbnails.md) · [#29](https://github.com/skuligowski/pi-gallery/pull/29) |
+| Thumbnail grid | Done | The directory page shows its photos as a grid of thumbnails, three in a row on a phone. Videos and photos without an up-to-date thumbnail show an icon and their name. The squares cannot be opened yet. | [Proposal](proposals/thumbnail-grid.md) |
 | Media metadata, video thumbnails and previews | Planned | — | — |
 | Notice deleted media while scanning | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
@@ -32,4 +32,4 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
-Next proposal to review: **Thumbnail grid**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to write: **Full-screen photo viewer**. Later product ideas remain in the vision until we decide to work on them.

@@ -36,6 +36,17 @@ def names_without_thumbnail(directory_id: str) -> set[str]:
     return {name for (name,) in rows}
 
 
+def ready_thumbnails(directory_id: str) -> set[tuple[str, int, int]]:
+    """Name, size and modification time of each file whose thumbnail is ready."""
+    with connect() as connection:
+        rows = connection.execute(
+            "SELECT name, size, modified_ns FROM media_files "
+            "WHERE directory_id = ? AND has_thumbnail",
+            (directory_id,),
+        )
+        return set(rows)
+
+
 def thumbnail_path(directory_id: str, name: str) -> Path:
     """Where the thumbnail of a file is stored, whether or not it exists."""
     digest = hashlib.sha256(f"{directory_id}/{name}".encode()).hexdigest()
