@@ -1,9 +1,13 @@
-import { createRoot } from "react-dom/client";
-import { StartPage } from "./pages/StartPage";
-import "./styles/reset.less";
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { routes } from './routes';
+import './styles/reset.less';
 
-const root = document.getElementById("root");
+const root = document.getElementById('root');
 if (root === null) {
-  throw new Error("Missing #root element");
+  throw new Error('Missing #root element');
 }
-createRoot(root).render(<StartPage />);
+createRoot(root).render(
+  <RouterProvider router={createBrowserRouter(routes)} />,
+);

@@ -1,20 +1,59 @@
-import type { components } from "./schema";
+import type { components } from './schema';
 
-type Health = components["schemas"]["Health"];
+export type Health = components['schemas']['Health'];
+export type Drive = components['schemas']['Drive'];
+export type Directory = components['schemas']['Directory'];
 
-export type HealthResult =
-  | { kind: "ok"; version: string }
-  | { kind: "unreachable" };
+export interface CallApiOptions {
+  signal?: AbortSignal;
+}
 
-export async function getHealth(): Promise<HealthResult> {
+/** 4xx: the server refused the request. The page decides what to show. */
+export class BusinessError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`API answered ${status}`);
+    this.status = status;
+  }
+}
+
+/** The server failed (5xx), cannot be reached or sent an unreadable answer. */
+export class SystemError extends Error {}
+
+export function getHealth(options?: CallApiOptions): Promise<Health> {
+  return callApi('/api/health', options);
+}
+
+export function getDrives(options?: CallApiOptions): Promise<Drive[]> {
+  return callApi('/api/drives', options);
+}
+
+export function getDirectory(
+  directoryId: string,
+  options?: CallApiOptions,
+): Promise<Directory> {
+  return callApi(
+    `/api/directories/${encodeURIComponent(directoryId)}`,
+    options,
+  );
+}
+
+/** Throws only `BusinessError` and `SystemError`. */
+async function callApi<T>(url: string, options?: CallApiOptions): Promise<T> {
   try {
-    const response = await fetch("/api/health");
-    if (!response.ok) {
-      return { kind: "unreachable" };
+    const response = await fetch(url, { signal: options?.signal });
+    if (response.ok) {
+      return (await response.json()) as T;
     }
-    const body = (await response.json()) as Health;
-    return { kind: "ok", version: body.version };
-  } catch {
-    return { kind: "unreachable" };
+    if (response.status < 500) {
+      throw new BusinessError(response.status);
+    }
+    throw new Error(`API answered ${response.status}`);
+  } catch (error) {
+    if (error instanceof BusinessError) {
+      throw error;
+    }
+    throw new SystemError('Cannot reach the API', { cause: error });
   }
 }
