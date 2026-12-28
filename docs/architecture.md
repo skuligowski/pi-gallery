@@ -87,15 +87,15 @@ failed --selected manual retry--> waiting
 
 The queue keeps progress and failure reasons. A batch is finished when none of its tasks are waiting or running, even if some failed. Totals may grow during scanning. [ADR-0005](adr/0005-task-queue.md) defines batches and duplicates; [ADR-0002](adr/0002-web-and-indexer.md) explains expiring claims, attempt IDs and failure handling.
 
-A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A manually retried scan repeats traversal safely and does not automatically retry unchanged failed media.
+A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo without an up-to-date thumbnail, including those that failed before, so starting a new scan is the way to retry them.
 
 ### Thumbnails and preview images
 
 Use Pillow for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
 
-The media subprocess writes temporary files on the destination filesystem. Publish complete files atomically under immutable, attempt-specific names, spread across subdirectories. For example: `thumbs/3f/a2/<path-hash>-<attempt>-thumb.webp`. Hash the source path, not its contents.
+The media subprocess writes a temporary file next to the final one, and the Indexer moves it into place in one step. Each photo has one thumbnail file, `thumbnails/3f/3fa2….webp`, named by a hash of its directory ID and file name. A new thumbnail replaces the old one.
 
-Flush files and directory entries before saving references. Check the source revision and attempt ownership, then commit metadata, output references and task completion together. An old attempt cannot overwrite newer output. A crash before commit may leave unreferenced files; later cleanup must avoid live attempts and referenced files.
+Flush the file and its directory entry before recording the thumbnail in `media_files`. Record it only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo without a recorded thumbnail, so the next scan makes it again.
 
 ### Upgrades
 

@@ -58,11 +58,16 @@ def installation_secret() -> bytes:
     return value
 
 
-def _database_path() -> Path:
+def data_dir() -> Path:
+    """The app-data directory, shared by Web and Indexer."""
     directory = os.environ.get("PI_GALLERY_DATA_DIR")
     if not directory:
         raise RuntimeError("PI_GALLERY_DATA_DIR must name a local app-data directory")
-    return Path(directory) / "gallery.sqlite3"
+    return Path(directory)
+
+
+def _database_path() -> Path:
+    return data_dir() / "gallery.sqlite3"
 
 
 def _prepare(connection: sqlite3.Connection) -> None:
@@ -128,7 +133,8 @@ def _create_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE TABLE media_files "
         "(directory_id TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, "
-        "modified_ns INTEGER NOT NULL, PRIMARY KEY (directory_id, name))"
+        "modified_ns INTEGER NOT NULL, has_thumbnail INTEGER NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (directory_id, name))"
     )
 
 
