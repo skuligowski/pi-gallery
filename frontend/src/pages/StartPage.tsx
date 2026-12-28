@@ -1,4 +1,4 @@
-import { BackendStatus } from "../components/BackendStatus/BackendStatus";
+import { BackendStatus } from '../components/BackendStatus/BackendStatus';
 
 export function StartPage(): React.JSX.Element {
   return (

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { getHealth, type HealthResult } from "../../api/client";
-import styles from "./BackendStatus.module.less";
+import { useEffect, useState } from 'react';
+import { getHealth, type HealthResult } from '../../api/client';
+import styles from './BackendStatus.module.less';
 
 export function BackendStatus(): React.JSX.Element {
   const [health, setHealth] = useState<HealthResult | null>(null);
@@ -20,7 +20,7 @@ export function BackendStatus(): React.JSX.Element {
   if (health === null) {
     return <p className={styles.status}>Checking backend…</p>;
   }
-  if (health.kind === "ok") {
+  if (health.kind === 'ok') {
     return (
       <p className={`${styles.status} ${styles.ok}`}>
         Backend connected (version {health.version})

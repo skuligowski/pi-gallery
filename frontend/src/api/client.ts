@@ -1,20 +1,20 @@
-import type { components } from "./schema";
+import type { components } from './schema';
 
-type Health = components["schemas"]["Health"];
+type Health = components['schemas']['Health'];
 
 export type HealthResult =
-  | { kind: "ok"; version: string }
-  | { kind: "unreachable" };
+  | { kind: 'ok'; version: string }
+  | { kind: 'unreachable' };
 
 export async function getHealth(): Promise<HealthResult> {
   try {
-    const response = await fetch("/api/health");
+    const response = await fetch('/api/health');
     if (!response.ok) {
-      return { kind: "unreachable" };
+      return { kind: 'unreachable' };
     }
     const body = (await response.json()) as Health;
-    return { kind: "ok", version: body.version };
+    return { kind: 'ok', version: body.version };
   } catch {
-    return { kind: "unreachable" };
+    return { kind: 'unreachable' };
   }
 }
