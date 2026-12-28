@@ -42,9 +42,10 @@ These parts wait for later proposals:
 
 ## Guidelines
 
-- Add two dependencies, as chosen in [ADR-0006](../adr/0006-media-processing.md): `pyvips` (MIT) and `pyvips-binary` (LGPL, about 8 MB), which contains the libvips library. Both work with Python 3.14, and there are ready-made builds for the Raspberry Pi and the Mac.
-- Follow ADR-0006: a separate process with a time limit, `VIPS_CONCURRENCY=1`, and sRGB colours. Only the Indexer writes to the database.
-- Import pyvips only in the separate process, so Web and the Indexer itself never load it.
+- Add one dependency, as chosen in [ADR-0006](../adr/0006-media-processing.md): `pillow` (MIT-CMU, a 7 MB download). It works with Python 3.14, and there are ready-made builds for the Raspberry Pi and the Mac.
+- Follow ADR-0006: a separate process with a time limit, and sRGB colours. Only the Indexer writes to the database.
+- For good quality, read the JPG at reduced size but at least 800 pixels on its shorter side, shrink it with the Lanczos filter, and save it as WebP with quality 75. A smaller photo is read at full size.
+- Import Pillow only in the separate process, so Web and the Indexer itself never load it.
 - `media` owns the thumbnail's location and whether a photo has one, because Web will need both. Add a column to `media_files`; no new table.
 - Add an operation to `taskqueue` that adds many tasks in one transaction. One transaction per photo would be slow on the Pi.
 - Flush the thumbnail to disk before recording it in the database, so a power loss cannot leave a recorded but broken file.
@@ -62,4 +63,4 @@ These parts wait for later proposals:
 - HEIC photos and videos get no task.
 - The originals are unchanged.
 - The Docker image can make a thumbnail. Existing checks pass. Update the row in [features.md](../features.md) with the delivered behavior and PR.
-- After merging, about 50 real photos are measured on the Pi: time and memory per photo and the size of the thumbnails. If it is too slow, we change the settings in a separate PR.
+- After merging, about 50 real photos are measured on the Pi: time and memory per photo and the size and look of the thumbnails. If they are too slow or look soft, we change the settings in a separate PR.

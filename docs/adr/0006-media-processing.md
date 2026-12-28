@@ -1,4 +1,4 @@
-# ADR-0006: Process media with pyvips and ffmpeg
+# ADR-0006: Process media with Pillow and ffmpeg
 
 - **Status:** Accepted
 - **Date:** 2026-11-01
@@ -6,19 +6,20 @@
 
 ## Decision
 
-Use pyvips for photos, ffprobe to inspect video codecs, and ffmpeg to extract video thumbnail frames. Never modify originals or transcode videos.
+Use Pillow for photos, ffprobe to inspect video codecs, and ffmpeg to extract video thumbnail frames. Never modify originals or transcode videos.
 
 - Support JPG photos and H.264 video in MOV/MP4 files. Unsupported media is listed but its processing task is skipped.
 - Make square, centre-cropped thumbnails and uncropped photo previews sized for phones. Respect rotation and convert output colours to sRGB.
-- Start with WebP output and `VIPS_CONCURRENCY=1`. Read metadata while processing.
-- Use pyvips-binary where supported; system libvips is the fallback. Add ffmpeg to the image and the Mac development setup when video processing is introduced.
+- Read JPGs at reduced size, but at least twice the size of the output, then shrink them with the Lanczos filter.
+- Start with WebP output. Read metadata while processing.
+- Add ffmpeg to the image and the Mac development setup when video processing is introduced.
 - Run media work in a temporary subprocess with a deadline. The Indexer owns the task and database writes; the subprocess only reads the original and produces temporary output.
 
 ## Why
 
-libvips can process images in pieces and decode them at reduced size, which fits the Pi's memory limits. ffmpeg already handles video inspection and frame extraction.
+Pillow can decode JPGs at reduced size, which fits the Pi's memory limits. It is one well-known dependency with ready-made builds for the Pi and the Mac. ffmpeg already handles video inspection and frame extraction.
 
-Keep Pillow as a fallback if pyvips causes problems. Do not add ImageMagick or AVIF encoding without a measured need.
+pyvips made JPG thumbnails with the same speed and quality in a test on a Mac, but needs a second package with the libvips library. It is better with large PNG and TIFF files, which we do not support. Use it if Pillow turns out too slow or needs too much memory on the Pi. Do not add ImageMagick or AVIF encoding without a measured need.
 
 ## Trade-offs
 

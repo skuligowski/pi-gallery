@@ -91,7 +91,7 @@ A scan lists directories, sizes and modification times without decoding original
 
 ### Thumbnails and preview images
 
-Use pyvips for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
+Use Pillow for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
 
 The media subprocess writes temporary files on the destination filesystem. Publish complete files atomically under immutable, attempt-specific names, spread across subdirectories. For example: `thumbs/3f/a2/<path-hash>-<attempt>-thumb.webp`. Hash the source path, not its contents.
 
