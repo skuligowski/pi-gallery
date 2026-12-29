@@ -25,11 +25,15 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Scan drives for new and changed media | Done | `pi-gallery indexer enqueue` queues a scan of every drive and `indexer run` saves the name, size and modification time of each photo and video. Files deleted from a drive stay in the table. The pages do not use it yet. | [Proposal](proposals/scan-drives.md) · [#28](https://github.com/skuligowski/pi-gallery/pull/28) |
 | Thumbnails for photos | Done | `pi-gallery indexer run` also makes a 400 × 400 WebP thumbnail of every new or changed JPG photo. Photos that failed are tried again by the next scan. | [Proposal](proposals/photo-thumbnails.md) · [#29](https://github.com/skuligowski/pi-gallery/pull/29) |
 | Thumbnail grid | Done | The directory page shows its photos as a grid of thumbnails, three in a row on a phone. Videos and photos without an up-to-date thumbnail show an icon and their name. | [Proposal](proposals/thumbnail-grid.md) · [#30](https://github.com/skuligowski/pi-gallery/pull/30) |
-| Media metadata and video thumbnails | Planned | — | — |
+| Read and save photo details | Proposed | — | [Proposal](proposals/photo-details.md) |
+| Sort by date taken | Planned | — | — |
+| Video thumbnails | Planned | — | — |
 | Notice deleted media while scanning | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
 | Full-screen photo viewer | Done | Tapping a square opens the file over the grid, and swiping, arrow keys or buttons show the next one. Photos are shown as an uncropped preview of at most 1600 pixels, which the Indexer makes with the thumbnail. Each file has its own address. Videos and photos without a preview show an icon and their name. | [Proposal](proposals/photo-viewer.md) · [#31](https://github.com/skuligowski/pi-gallery/pull/31) |
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
-| Photo details, video playback and original downloads | Planned | — | — |
+| Photo info in the viewer | Planned | — | — |
+| Video playback | Planned | — | — |
+| Original downloads | Planned | — | — |
 
-Next proposal to write: **Media metadata and video thumbnails**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to review: **Read and save photo details**. Later product ideas remain in the vision until we decide to work on them.
