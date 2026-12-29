@@ -133,7 +133,7 @@ def _create_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE TABLE media_files "
         "(directory_id TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, "
-        "modified_ns INTEGER NOT NULL, has_thumbnail INTEGER NOT NULL DEFAULT 0, "
+        "modified_ns INTEGER NOT NULL, processed INTEGER NOT NULL DEFAULT 0, "
         "PRIMARY KEY (directory_id, name))"
     )
 

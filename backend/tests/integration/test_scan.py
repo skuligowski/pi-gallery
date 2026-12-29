@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import indexer.main
-import indexer.scan
+import indexer.scan_task
 from db import connect, initialize
 from library import Directory, list_directory, list_drives
 from taskqueue import ExecutionLost, add, finish, take
@@ -15,13 +15,13 @@ SAMPLE = Path(__file__).parents[3] / "sample-library" / "sample"
 
 
 @pytest.fixture(autouse=True)
-def no_thumbnails(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The files here are not real photos; test_thumbnails.py covers thumbnails."""
+def no_photo_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The files here are not real photos; test_photos.py covers photos."""
 
     def skip(task: object) -> None:
         pass
 
-    monkeypatch.setattr(indexer.main, "save_thumbnail", skip)
+    monkeypatch.setattr(indexer.main, "run_photo_task", skip)
 
 
 @pytest.fixture
@@ -182,7 +182,7 @@ def test_a_directory_deleted_during_the_scan_is_skipped(
             (drive / "gone").rmdir()
         return directory
 
-    monkeypatch.setattr(indexer.scan, "list_directory", delete_after_listing)
+    monkeypatch.setattr(indexer.scan_task, "list_directory", delete_after_listing)
     assert scan() == 0
     assert saved() == [("a.jpg", 3)]
 
@@ -197,14 +197,14 @@ def test_a_scan_can_take_longer_than_one_time_limit(
         time.sleep(0.25)
         return list_directory(directory_id)
 
-    monkeypatch.setattr(indexer.scan, "list_directory", slow)
-    monkeypatch.setattr(indexer.scan, "HOLD_SECONDS", 1)
+    monkeypatch.setattr(indexer.scan_task, "list_directory", slow)
+    monkeypatch.setattr(indexer.scan_task, "HOLD_SECONDS", 1)
     initialize()
     add("scan", "sample")
     task = take(["scan"], 1)
     assert task is not None
     started = time.monotonic()
-    assert indexer.scan.scan_drive(task) == 5
+    assert indexer.scan_task.scan_drive(task) == 5
     assert time.monotonic() - started > 1
     finish(task)
 
@@ -216,7 +216,7 @@ def test_a_scan_whose_task_is_lost_stops(drive: Path) -> None:
     task = take(["scan"], 0)
     assert task is not None
     with pytest.raises(ExecutionLost):
-        indexer.scan.scan_drive(task)
+        indexer.scan_task.scan_drive(task)
     assert saved() == []
 
 

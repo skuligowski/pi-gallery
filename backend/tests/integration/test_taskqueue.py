@@ -47,11 +47,11 @@ def test_the_oldest_waiting_task_is_taken_first_and_finished() -> None:
 
 def test_only_the_requested_types_are_taken() -> None:
     add("scan", "photos")
-    thumbnail = add("thumbnail", "abc/beach.jpg")
+    photo = add("photo", "abc/beach.jpg")
 
     assert take(["other"], 60) is None
-    task = take(["other", "thumbnail"], 60)
-    assert task is not None and task.id == thumbnail
+    task = take(["other", "photo"], 60)
+    assert task is not None and task.id == photo
 
 
 def test_the_same_work_is_queued_once_until_it_ends() -> None:
