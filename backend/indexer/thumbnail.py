@@ -1,4 +1,4 @@
-"""Makes and saves the thumbnail of one photo."""
+"""Makes and saves the thumbnail and preview of one photo."""
 
 import os
 import subprocess
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path, PurePath
 
 from library import resolve_file
-from media import record_thumbnail, thumbnail_path
+from media import preview_path, record_thumbnail, thumbnail_path
 from taskqueue import Task
 
 TIMEOUT_SECONDS = 60
@@ -25,24 +25,28 @@ def thumbnail_key(directory_id: str, name: str) -> str:
 
 
 def save_thumbnail(task: Task) -> None:
-    """Make the thumbnail of the photo named by the task's key."""
+    """Make the thumbnail and preview of the photo named by the task's key."""
     directory_id, _, name = task.key.partition("/")
     photo = resolve_file(directory_id, name)
     source = photo.stat()
-    final = thumbnail_path(directory_id, name)
-    final.parent.mkdir(parents=True, exist_ok=True)
-    temporary = final.with_suffix(f".{task.attempt}.tmp")
+    finals = [thumbnail_path(directory_id, name), preview_path(directory_id, name)]
+    for final in finals:
+        final.parent.mkdir(parents=True, exist_ok=True)
+    temporaries = [final.with_suffix(f".{task.attempt}.tmp") for final in finals]
     try:
-        _run_process(photo, temporary)
-        temporary.replace(final)
+        _run_process(photo, temporaries)
+        for temporary, final in zip(temporaries, finals, strict=True):
+            temporary.replace(final)
     finally:
-        temporary.unlink(missing_ok=True)
-    _flush_directory(final.parent)
+        for temporary in temporaries:
+            temporary.unlink(missing_ok=True)
+    for final in finals:
+        _flush_directory(final.parent)
     record_thumbnail(directory_id, name, source.st_size, source.st_mtime_ns)
 
 
-def _run_process(photo: Path, output: Path) -> None:
-    command = [sys.executable, "-m", "indexer.make_thumbnail", str(photo), str(output)]
+def _run_process(photo: Path, outputs: list[Path]) -> None:
+    command = [sys.executable, "-m", "indexer.make_thumbnail", photo, *outputs]
     try:
         result = subprocess.run(
             command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS

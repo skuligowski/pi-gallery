@@ -8,7 +8,7 @@ from PIL import Image, ImageCms
 import indexer.main
 import indexer.thumbnail
 from db import connect
-from media import thumbnail_path
+from media import preview_path, thumbnail_path
 
 RED, BLUE = (220, 20, 20), (20, 20, 220)
 
@@ -39,11 +39,19 @@ def index() -> int:
 
 
 def thumbnail(name: str) -> Path:
+    return thumbnail_path(directory_of(name), name)
+
+
+def preview(name: str) -> Path:
+    return preview_path(directory_of(name), name)
+
+
+def directory_of(name: str) -> str:
     with connect() as connection:
         ((directory_id,),) = connection.execute(
             "SELECT directory_id FROM media_files WHERE name = ?", (name,)
         ).fetchall()
-    return thumbnail_path(directory_id, name)
+    return directory_id
 
 
 def tasks() -> list[tuple[str, str, str | None]]:
@@ -88,6 +96,22 @@ def test_a_rotated_photo_is_upright_and_loses_its_camera_data(drive: Path) -> No
     assert b"SecretCamera" not in thumbnail("rotated.jpg").read_bytes()
 
 
+def test_a_photo_gets_an_uncropped_preview_that_is_never_enlarged(drive: Path) -> None:
+    write_photo(drive / "small.jpg", rotated=True)
+    with Image.open(drive / "small.jpg") as image:
+        image.resize((4000, 1000)).save(drive / "panorama.jpg", "JPEG")
+    assert index() == 0
+
+    with Image.open(preview("small.jpg")) as image:
+        assert (image.format, image.size) == ("WEBP", (900, 1200))
+        assert is_close(image.getpixel((450, 20)), RED)
+        assert is_close(image.getpixel((450, 1180)), BLUE)
+        assert not image.getexif()
+    with Image.open(preview("panorama.jpg")) as image:
+        assert image.size == (1600, 400)
+    assert b"SecretCamera" not in preview("small.jpg").read_bytes()
+
+
 def test_colours_are_converted_to_srgb(drive: Path) -> None:
     # A profile in which the red and blue numbers have swapped meanings.
     srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
@@ -114,6 +138,7 @@ def test_only_new_and_changed_photos_get_a_new_thumbnail(drive: Path) -> None:
     assert index() == 0
     assert len(tasks()) == 2
     old = thumbnail("changed.jpg").read_bytes()
+    old_preview = preview("changed.jpg").read_bytes()
 
     write_photo(changed, rotated=True)
     os.utime(changed, ns=(1, 1))
@@ -121,6 +146,7 @@ def test_only_new_and_changed_photos_get_a_new_thumbnail(drive: Path) -> None:
 
     assert tasks()[2:] == [("changed.jpg", "done", None)]
     assert thumbnail("changed.jpg").read_bytes() != old
+    assert preview("changed.jpg").read_bytes() != old_preview
 
 
 def test_a_damaged_photo_fails_alone_and_is_tried_again_by_the_next_scan(
@@ -137,6 +163,7 @@ def test_a_damaged_photo_fails_alone_and_is_tried_again_by_the_next_scan(
     assert found["cut.jpg"][0] == found["text.jpg"][0] == "failed"
     assert "truncated" in str(found["cut.jpg"][1])
     assert "cannot identify" in str(found["text.jpg"][1])
+    assert not thumbnail("cut.jpg").exists() and not preview("cut.jpg").exists()
 
     (drive / "cut.jpg").write_bytes(good)
     (drive / "text.jpg").unlink()

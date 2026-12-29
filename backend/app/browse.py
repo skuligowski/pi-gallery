@@ -1,7 +1,8 @@
 """Read-only routes for walking through the drives."""
 
 import logging
-from typing import Annotated
+from pathlib import Path as FilePath
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Path
@@ -9,7 +10,7 @@ from fastapi.responses import FileResponse
 
 import library
 from app.api_model import ApiModel
-from media import ready_thumbnails, thumbnail_path
+from media import preview_path, ready_thumbnails, thumbnail_path
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,9 @@ class DirectoryLink(ApiModel):
 class MediaFile(ApiModel):
     name: str
     kind: library.MediaKind
-    thumbnail_url: str | None  # None: no up-to-date thumbnail
+    # None: no up-to-date image
+    thumbnail_url: str | None
+    preview_url: str | None
 
 
 class Directory(ApiModel):
@@ -77,35 +80,48 @@ def get_directory(
         parents=_links(directory.parents),
         directories=_links(directory.directories),
         files=[
-            MediaFile(
-                name=file.name,
-                kind=file.kind,
-                thumbnail_url=_thumbnail_url(directory_id, file)
-                if (file.name, file.size, file.modified_ns) in ready
-                else None,
+            _media_file(
+                directory_id,
+                file,
+                ready=(file.name, file.size, file.modified_ns) in ready,
             )
             for file in directory.files
         ],
     )
 
 
+_IMAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {"content": {"image/webp": {}}},
+    404: {"model": ApiError},
+    "4XX": {"model": ApiError},
+}
+
+
 @router.get(
     "/api/directories/{directoryId}/files/{name}/thumbnail",
     response_class=FileResponse,
-    responses={
-        200: {"content": {"image/webp": {}}},
-        404: {"model": ApiError},
-        "4XX": {"model": ApiError},
-    },
+    responses=_IMAGE_RESPONSES,
 )
 def get_thumbnail(
     directory_id: Annotated[str, Path(alias="directoryId")], name: str
 ) -> FileResponse:
-    path = thumbnail_path(directory_id, name)
+    return _image(thumbnail_path(directory_id, name), "Thumbnail not found")
+
+
+@router.get(
+    "/api/directories/{directoryId}/files/{name}/preview",
+    response_class=FileResponse,
+    responses=_IMAGE_RESPONSES,
+)
+def get_preview(
+    directory_id: Annotated[str, Path(alias="directoryId")], name: str
+) -> FileResponse:
+    return _image(preview_path(directory_id, name), "Preview not found")
+
+
+def _image(path: FilePath, not_found: str) -> FileResponse:
     if not path.is_file():
-        raise HTTPException(
-            404, "Thumbnail not found", headers={"Cache-Control": "no-store"}
-        )
+        raise HTTPException(404, not_found, headers={"Cache-Control": "no-store"})
     # Safe to keep for a year: a changed photo gets a different address.
     return FileResponse(
         path,
@@ -114,12 +130,24 @@ def get_thumbnail(
     )
 
 
-def _thumbnail_url(directory_id: str, file: library.MediaFile) -> str:
-    """The address of get_thumbnail; v only tells versions of the photo apart."""
-    name = quote(file.name, safe="")
-    return (
-        f"/api/directories/{directory_id}/files/{name}/thumbnail?v={file.modified_ns}"
+def _media_file(
+    directory_id: str, file: library.MediaFile, *, ready: bool
+) -> MediaFile:
+    return MediaFile(
+        name=file.name,
+        kind=file.kind,
+        thumbnail_url=_image_url(directory_id, file, "thumbnail") if ready else None,
+        preview_url=_image_url(directory_id, file, "preview") if ready else None,
     )
+
+
+def _image_url(
+    directory_id: str, file: library.MediaFile, image: Literal["thumbnail", "preview"]
+) -> str:
+    """The address of get_thumbnail or get_preview; v only tells versions of the
+    photo apart."""
+    name = quote(file.name, safe="")
+    return f"/api/directories/{directory_id}/files/{name}/{image}?v={file.modified_ns}"
 
 
 def _links(directories: list[library.DirectoryLink]) -> list[DirectoryLink]:

@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Directory, Drive } from '../api/client';
+import type { Directory, Drive, MediaFile } from '../api/client';
 import { renderAt } from '../testing/renderAt';
 
 const summer: Directory = {
@@ -22,8 +22,8 @@ const summer: Directory = {
     { name: '2', directoryId: 'd2' },
   ],
   files: [
-    { name: '1.mp4', kind: 'video', thumbnailUrl: null },
-    { name: '0.jpg', kind: 'photo', thumbnailUrl: null },
+    { name: '1.mp4', kind: 'video', thumbnailUrl: null, previewUrl: null },
+    { name: '0.jpg', kind: 'photo', thumbnailUrl: null, previewUrl: null },
   ],
 };
 const empty: Directory = {
@@ -113,9 +113,19 @@ describe('directory page', () => {
       '/api/directories/x': {
         ...empty,
         files: [
-          { name: 'a.jpg', kind: 'photo', thumbnailUrl },
-          { name: 'b.heic', kind: 'photo', thumbnailUrl: null },
-          { name: 'c.mp4', kind: 'video', thumbnailUrl: null },
+          { name: 'a.jpg', kind: 'photo', thumbnailUrl, previewUrl: null },
+          {
+            name: 'b.heic',
+            kind: 'photo',
+            thumbnailUrl: null,
+            previewUrl: null,
+          },
+          {
+            name: 'c.mp4',
+            kind: 'video',
+            thumbnailUrl: null,
+            previewUrl: null,
+          },
         ],
       },
     });
@@ -233,6 +243,106 @@ describe('directory page', () => {
     });
 
     expect(screen.getByText('0.jpg')).toBeTruthy();
+  });
+});
+
+describe('viewer', () => {
+  const image = (name: string, kind: string) =>
+    `/api/directories/x/files/${name}/${kind}?v=1`;
+  const photo = (name: string): MediaFile => ({
+    name,
+    kind: 'photo',
+    thumbnailUrl: image(name, 'thumbnail'),
+    previewUrl: image(name, 'preview'),
+  });
+  const clip: MediaFile = {
+    name: '10.mp4',
+    kind: 'video',
+    thumbnailUrl: null,
+    previewUrl: null,
+  };
+  const files = [clip, photo('2.jpg'), photo('1.jpg'), photo('50% #1?.jpg')];
+  const open = (address: string) => {
+    stubApi({ '/api/directories/x': { ...empty, files } });
+    return renderAt(address);
+  };
+  const viewer = () => screen.findByRole('dialog');
+
+  it('opens a photo from the grid and moves in grid order, up to both ends', async () => {
+    const router = open('/library/x');
+    fireEvent.click(await screen.findByRole('link', { name: '1.jpg' }));
+
+    const dialog = within(await viewer());
+    expect(dialog.getByRole('img', { name: '1.jpg' }).getAttribute('src')).toBe(
+      image('1.jpg', 'preview'),
+    );
+    const at = () => decodeURIComponent(router.state.location.pathname);
+    expect(at()).toBe('/library/x/1.jpg');
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(at()).toBe('/library/x/1.jpg');
+    fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+    await dialog.findByRole('img', { name: '2.jpg' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(await dialog.findByText('10.mp4')).toBeTruthy();
+    expect(dialog.getByRole('img', { name: 'Video' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await dialog.findByRole('img', { name: '50% #1?.jpg' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(at()).toBe('/library/x/50% #1?.jpg');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the grid with one step after moving, at the last file', async () => {
+    const router = open('/library/x');
+    fireEvent.click(await screen.findByRole('link', { name: '1.jpg' }));
+    await viewer();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/library/x/2.jpg'),
+    );
+    await act(() => router.navigate(-1));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/library/x');
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: '2.jpg' }),
+    );
+  });
+
+  it('opens a copied address of a file with special characters and closes to its directory', async () => {
+    const router = open(`/library/x/${encodeURIComponent('50% #1?.jpg')}`);
+    const dialog = within(await viewer());
+    expect(dialog.getByRole('img', { name: '50% #1?.jpg' })).toBeTruthy();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/library/x');
+  });
+
+  it('shows the thumbnail until the preview is there, and again if it fails', async () => {
+    open('/library/x/1.jpg');
+    const dialog = within(await viewer());
+    const slide = dialog.getAllByRole('listitem')[0] as HTMLElement;
+    const sources = () =>
+      [...slide.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    const [thumbnail, preview] = [
+      image('1.jpg', 'thumbnail'),
+      image('1.jpg', 'preview'),
+    ];
+    expect(sources()).toEqual([thumbnail, preview]);
+
+    fireEvent.load(within(slide).getByRole('img', { name: '1.jpg' }));
+    expect(sources()).toEqual([preview]);
+    fireEvent.error(within(slide).getByRole('img', { name: '1.jpg' }));
+    expect(sources()).toEqual([thumbnail]);
+  });
+
+  it('says when the file is not available', async () => {
+    open('/library/x/gone.jpg');
+    expect(
+      within(await viewer()).getByText('This file is not available'),
+    ).toBeTruthy();
   });
 });
 

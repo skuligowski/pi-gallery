@@ -71,8 +71,18 @@ def test_a_nested_directory_is_reached_from_the_drives(
         ],
         "directories": [{"name": "Beach", "directoryId": beach}],
         "files": [
-            {"name": "IMG_1.jpg", "kind": "photo", "thumbnailUrl": None},
-            {"name": "clip.mp4", "kind": "video", "thumbnailUrl": None},
+            {
+                "name": "IMG_1.jpg",
+                "kind": "photo",
+                "thumbnailUrl": None,
+                "previewUrl": None,
+            },
+            {
+                "name": "clip.mp4",
+                "kind": "video",
+                "thumbnailUrl": None,
+                "previewUrl": None,
+            },
         ],
     }
 
