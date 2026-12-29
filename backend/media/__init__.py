@@ -37,7 +37,8 @@ def names_without_thumbnail(directory_id: str) -> set[str]:
 
 
 def ready_thumbnails(directory_id: str) -> set[tuple[str, int, int]]:
-    """Name, size and modification time of each file whose thumbnail is ready."""
+    """Name, size and modification time of each file whose thumbnail and preview
+    are ready."""
     with connect() as connection:
         rows = connection.execute(
             "SELECT name, size, modified_ns FROM media_files "
@@ -49,13 +50,23 @@ def ready_thumbnails(directory_id: str) -> set[tuple[str, int, int]]:
 
 def thumbnail_path(directory_id: str, name: str) -> Path:
     """Where the thumbnail of a file is stored, whether or not it exists."""
+    return _image_path("thumbnails", directory_id, name)
+
+
+def preview_path(directory_id: str, name: str) -> Path:
+    """Where the preview of a file is stored, whether or not it exists."""
+    return _image_path("previews", directory_id, name)
+
+
+def _image_path(kind: str, directory_id: str, name: str) -> Path:
     digest = hashlib.sha256(f"{directory_id}/{name}".encode()).hexdigest()
     # Subdirectories keep any one of them from holding tens of thousands of files.
-    return data_dir() / "thumbnails" / digest[:2] / f"{digest}.webp"
+    return data_dir() / kind / digest[:2] / f"{digest}.webp"
 
 
 def record_thumbnail(directory_id: str, name: str, size: int, modified_ns: int) -> None:
-    """Mark the thumbnail as made, unless the saved file is a different version."""
+    """Mark the thumbnail and preview as made, unless the saved file is a different
+    version."""
     with connect() as connection:
         connection.execute(
             "UPDATE media_files SET has_thumbnail = 1 "

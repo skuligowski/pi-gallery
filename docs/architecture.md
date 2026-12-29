@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing, the task queue and an Indexer that scans the drives for media files. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; reading metadata and creating thumbnails are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files and makes thumbnails and previews of photos. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; reading metadata and processing videos are not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -93,9 +93,9 @@ A scan lists directories, sizes and modification times without decoding original
 
 Use Pillow for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
 
-The media subprocess writes a temporary file next to the final one, and the Indexer moves it into place in one step. Each photo has one thumbnail file, `thumbnails/3f/3fa2….webp`, named by a hash of its directory ID and file name. A new thumbnail replaces the old one.
+One task makes both images of a photo: a 400 × 400 thumbnail and an uncropped preview of at most 1600 pixels. The media subprocess writes temporary files next to the final ones, and the Indexer moves each into place in one step. The files are `thumbnails/3f/3fa2….webp` and `previews/3f/3fa2….webp`, named by a hash of the photo's directory ID and file name. New images replace the old ones.
 
-Flush the file and its directory entry before recording the thumbnail in `media_files`. Record it only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo without a recorded thumbnail, so the next scan makes it again.
+Flush both files and their directory entries before recording them in `media_files`, where `has_thumbnail` means that both are ready. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo without recorded images, so the next scan makes them again.
 
 ### Upgrades
 
@@ -132,6 +132,6 @@ The most important integration checks are concurrent claims, selected retry, exp
 
 ## Not decided yet
 
-Choose details when their feature needs them: login/session design, video seeking, UI component library/grid rendering, metadata extraction, thumbnail dimensions and quality, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
+Choose details when their feature needs them: login/session design, video seeking, UI component library/grid rendering, metadata extraction, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
 
 The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. See [features](features.md) for upcoming work and proposals.

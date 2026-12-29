@@ -39,7 +39,14 @@ test('a long directory name does not make a phone page scroll sideways', async (
         name,
         parents: [{ name, directoryId: 'parent' }],
         directories: [{ name, directoryId: 'child' }],
-        files: [{ name: `${name}.jpg`, kind: 'photo', thumbnailUrl: null }],
+        files: [
+          {
+            name: `${name}.jpg`,
+            kind: 'photo',
+            thumbnailUrl: null,
+            previewUrl: null,
+          },
+        ],
       },
     }),
   );
@@ -64,6 +71,7 @@ test('the grid shows three squares in a row on a phone and more on a laptop', as
           name: `${index}.mp4`,
           kind: 'video',
           thumbnailUrl: null,
+          previewUrl: null,
         })),
       },
     }),
@@ -91,4 +99,84 @@ test('the grid shows three squares in a row on a phone and more on a laptop', as
 
   await page.setViewportSize({ width: 1280, height: 800 });
   expect((await firstRow()).length).toBeGreaterThan(5);
+});
+
+test('a user opens a file, swipes to the next one, turns the phone and closes the viewer', async ({
+  page,
+}) => {
+  const names = Array.from(
+    { length: 60 },
+    (_, index) => `${index} 100% #?.mp4`,
+  );
+  await page.route('**/api/directories/many', (route) =>
+    route.fulfill({
+      json: {
+        name: 'Many',
+        parents: [],
+        directories: [],
+        files: names.map((name) => ({
+          name,
+          kind: 'video',
+          thumbnailUrl: null,
+          previewUrl: null,
+        })),
+      },
+    }),
+  );
+  const viewer = page.getByRole('dialog');
+  const strip = viewer.getByRole('list');
+  const tile = (index: number) =>
+    page.getByRole('link', { name: names[index], exact: false }).last();
+  const isAt = async (index: number) => {
+    await expect(viewer).toHaveAccessibleName(names[index] ?? '');
+    await expect(viewer.getByText(names[index] ?? '')).toBeInViewport({
+      ratio: 1,
+    });
+  };
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/library/many');
+  await tile(40).scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate('window.scrollY');
+  await tile(40).click();
+  await isAt(40);
+
+  await strip.evaluate((list) => list.scrollBy({ left: list.clientWidth }));
+  await isAt(41);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await isAt(41);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await isAt(41);
+  await page.reload();
+  await isAt(41);
+
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(page).toHaveURL(/\/library\/many$/);
+  await expect(tile(41)).toBeInViewport({ ratio: 1 });
+
+  // Without a reload the grid stays exactly where it was.
+  await tile(40).click();
+  await isAt(40);
+  const before = await page.evaluate('window.scrollY');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toBeHidden();
+  expect(await page.evaluate('window.scrollY')).toBe(before);
+  expect(scrolled).toBeGreaterThan(0);
+});
+
+test('a photo opens as its uncropped preview', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Sample Photos' }).click();
+  await page.getByRole('link', { name: '2024' }).click();
+  await page.getByRole('link', { name: '07 Summer' }).click();
+  await page.getByRole('link', { name: 'beach.jpg' }).click();
+  const photo = page
+    .getByRole('dialog')
+    .getByRole('img', { name: 'beach.jpg' });
+  await expect(photo).toHaveAttribute('src', /\/preview\?v=/);
+  await expect(photo).not.toHaveJSProperty('naturalWidth', 0);
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveTitle('07 Summer');
 });

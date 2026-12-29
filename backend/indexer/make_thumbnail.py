@@ -1,6 +1,7 @@
-"""Makes one thumbnail in its own process, so a bad photo cannot harm the Indexer.
+"""Makes the thumbnail and preview of one photo in its own process, so a bad photo
+cannot harm the Indexer.
 
-python -m indexer.make_thumbnail PHOTO OUTPUT
+python -m indexer.make_thumbnail PHOTO THUMBNAIL PREVIEW
 """
 
 import io
@@ -9,22 +10,33 @@ import sys
 
 from PIL import Image, ImageCms, ImageOps
 
-SIZE = 400
-# Reading the JPG smaller than twice the thumbnail would make it less sharp.
-READ_SIZE = 2 * SIZE
+THUMBNAIL_SIZE = 400
+PREVIEW_SIZE = 1600
+# Reading the JPG smaller than twice the preview would make it less sharp.
+READ_SIZE = 2 * PREVIEW_SIZE
 
 
-def make_thumbnail(photo: str, output: str) -> None:
+def make_images(photo: str, thumbnail: str, preview: str) -> None:
     with Image.open(photo, formats=["JPEG"]) as image:
         profile = image.info.get("icc_profile")
         image.draft(None, (READ_SIZE, READ_SIZE))
         upright = ImageOps.exif_transpose(image)
-    square = ImageOps.fit(upright, (SIZE, SIZE), Image.Resampling.LANCZOS)
-    thumbnail = _to_srgb(square, profile)
+    # Not made from the preview, which is too low when the photo is a panorama.
+    square = ImageOps.fit(
+        upright, (THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.Resampling.LANCZOS
+    )
+    _save(square, profile, thumbnail)
+    # Unlike fit, this never enlarges a small photo.
+    upright.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE), Image.Resampling.LANCZOS)
+    _save(upright, profile, preview)
+
+
+def _save(image: Image.Image, profile: bytes | None, output: str) -> None:
+    converted = _to_srgb(image, profile)
     # Pillow would otherwise copy the old colour profile and camera data.
-    thumbnail.info.clear()
+    converted.info.clear()
     with open(output, "wb") as file:
-        thumbnail.save(file, "WEBP", quality=75)
+        converted.save(file, "WEBP", quality=75)
         file.flush()
         os.fsync(file.fileno())
 
@@ -47,4 +59,4 @@ def _to_srgb(image: Image.Image, profile: bytes | None) -> Image.Image:
 
 
 if __name__ == "__main__":
-    make_thumbnail(sys.argv[1], sys.argv[2])
+    make_images(*sys.argv[1:])

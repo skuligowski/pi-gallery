@@ -13,7 +13,7 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { path: '/', Component: StartPage },
-      { path: '/library/:directoryId', Component: DirectoryPage },
+      { path: '/library/:directoryId/:name?', Component: DirectoryPage },
       { path: '*', Component: NotFoundPage },
     ],
   },

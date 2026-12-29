@@ -1,3 +1,4 @@
+import io
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -34,6 +35,11 @@ def thumbnail_urls(client: TestClient) -> dict[str, str | None]:
     return {file["name"]: file["thumbnailUrl"] for file in files}
 
 
+def preview_urls(client: TestClient) -> dict[str, str | None]:
+    files = client.get(f"/api/directories/{root_id(client)}").json()["files"]
+    return {file["name"]: file["previewUrl"] for file in files}
+
+
 def test_only_an_indexed_photo_has_a_thumbnail_address(
     client: TestClient, drive: Path
 ) -> None:
@@ -51,6 +57,14 @@ def test_only_an_indexed_photo_has_a_thumbnail_address(
     assert response.headers["content-type"] == "image/webp"
     assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
     assert response.content[8:12] == b"WEBP"
+
+    previews = preview_urls(client)
+    assert [name for name, url in previews.items() if url] == ["a.jpg"]
+    preview = client.get(str(previews["a.jpg"]))
+    assert preview.headers["content-type"] == "image/webp"
+    assert preview.headers["cache-control"] == response.headers["cache-control"]
+    with Image.open(io.BytesIO(preview.content)) as image:
+        assert image.size == (900, 900)
 
 
 def test_a_changed_photo_gets_a_new_address_after_indexing(
@@ -87,7 +101,7 @@ def test_names_with_special_characters_get_a_working_address(
         assert client.get(str(url)).status_code == 200, name
 
 
-def test_a_missing_thumbnail_gives_404_that_is_not_kept(
+def test_a_missing_image_gives_404_that_is_not_kept(
     client: TestClient, drive: Path
 ) -> None:
     write_photo(drive / "a.jpg")
@@ -96,7 +110,8 @@ def test_a_missing_thumbnail_gives_404_that_is_not_kept(
         f"{root_id(client)}/files/unknown.jpg",
         "unknown/files/a.jpg",
     ]:
-        response = client.get(f"/api/directories/{path}/thumbnail")
-        assert response.status_code == 404
-        assert response.json() == {"detail": "Thumbnail not found"}
-        assert response.headers["cache-control"] == "no-store"
+        for image in ["thumbnail", "preview"]:
+            response = client.get(f"/api/directories/{path}/{image}")
+            assert response.status_code == 404
+            assert response.json() == {"detail": f"{image.capitalize()} not found"}
+            assert response.headers["cache-control"] == "no-store"

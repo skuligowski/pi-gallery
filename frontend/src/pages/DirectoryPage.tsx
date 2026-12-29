@@ -1,10 +1,16 @@
-import { useEffect } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
-import { BusinessError, type Directory, getDirectory } from '../api/client';
+import { memo, type RefObject, useEffect, useMemo, useRef } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import {
+  BusinessError,
+  type Directory,
+  getDirectory,
+  type MediaFile,
+} from '../api/client';
 import { useLoader } from '../api/useLoader';
 import { MediaTile } from '../components/MediaTile/MediaTile';
 import { Page } from '../components/Page/Page';
 import { Unreachable } from '../components/Unreachable';
+import { Viewer } from '../components/Viewer/Viewer';
 import { sortByName } from '../sortByName';
 import styles from './DirectoryPage.module.less';
 import rows from './rows.module.less';
@@ -12,9 +18,19 @@ import rows from './rows.module.less';
 /** The part of a directory the path needs. Links pass it on, so the path shows before the data is there. */
 export type DirectoryPath = Pick<Directory, 'name' | 'parents'>;
 
+/** Tells the viewer that the grid is one step back in the browser history. */
+type ViewerState = DirectoryPath & { fromGrid: true };
+
+const fileAddress = (directoryId: string, name: string) =>
+  `/library/${directoryId}/${encodeURIComponent(name)}`;
+
+/** The directory, with the viewer over it when the address also names a file. */
 export function DirectoryPage(): React.JSX.Element {
-  const { directoryId = '' } = useParams();
-  const linkPath = useLocation().state as DirectoryPath | null;
+  const { directoryId = '', name: openFile } = useParams();
+  const linkPath = useLocation().state as DirectoryPath | ViewerState | null;
+  const navigate = useNavigate();
+  const grid = useRef<HTMLUListElement>(null);
+  const lastFile = useRef<string>(undefined);
   const {
     fetch: loadDirectory,
     result: directory,
@@ -24,6 +40,32 @@ export function DirectoryPage(): React.JSX.Element {
   useEffect(() => {
     loadDirectory(directoryId);
   }, [directoryId, loadDirectory]);
+
+  const files = useMemo(() => sortByName(directory?.files ?? []), [directory]);
+
+  useEffect(() => {
+    if (!openFile && lastFile.current) {
+      const index = files.findIndex(({ name }) => name === lastFile.current);
+      const tile = grid.current?.children[index]?.querySelector('a');
+      tile?.scrollIntoView({ block: 'nearest' });
+      tile?.focus({ preventScroll: true });
+    }
+    lastFile.current = openFile;
+  }, [openFile, files]);
+
+  const showFile = (name: string) =>
+    navigate(fileAddress(directoryId, name), {
+      replace: true,
+      preventScrollReset: true,
+      state: linkPath,
+    });
+  const closeViewer = () =>
+    linkPath && 'fromGrid' in linkPath
+      ? navigate(-1)
+      : navigate(`/library/${directoryId}`, {
+          replace: true,
+          preventScrollReset: true,
+        });
 
   if (error instanceof BusinessError) {
     return (
@@ -40,7 +82,20 @@ export function DirectoryPage(): React.JSX.Element {
       {!directory && !error && <p>Loading…</p>}
       {error && <Unreachable onRetry={() => loadDirectory(directoryId)} />}
       {directory && (
-        <DirectoryContent directoryId={directoryId} directory={directory} />
+        <DirectoryContent
+          directoryId={directoryId}
+          directory={directory}
+          files={files}
+          grid={grid}
+        />
+      )}
+      {directory && openFile && (
+        <Viewer
+          files={files}
+          name={openFile}
+          onShow={showFile}
+          onClose={closeViewer}
+        />
       )}
     </Page>
   );
@@ -74,12 +129,17 @@ function PathNav({ path }: { path: DirectoryPath | null }): React.JSX.Element {
   );
 }
 
-function DirectoryContent({
+// Remembered, so swiping in the viewer does not render the whole grid again.
+const DirectoryContent = memo(function DirectoryContent({
   directoryId,
-  directory: { name, parents, directories, files },
+  directory: { name, parents, directories },
+  files,
+  grid,
 }: {
   directoryId: string;
   directory: Directory;
+  files: MediaFile[];
+  grid: RefObject<HTMLUListElement | null>;
 }): React.JSX.Element {
   if (directories.length === 0 && files.length === 0) {
     return <p>No photos or videos here</p>;
@@ -109,17 +169,23 @@ function DirectoryContent({
         </ul>
       )}
       {files.length > 0 && (
-        <ul className={styles.grid}>
-          {sortByName(files).map((file) => (
+        <ul ref={grid} className={styles.grid}>
+          {files.map((file) => (
             <li key={file.name}>
-              <MediaTile file={file} />
+              <Link
+                to={fileAddress(directoryId, file.name)}
+                state={{ name, parents, fromGrid: true } satisfies ViewerState}
+                preventScrollReset
+              >
+                <MediaTile file={file} />
+              </Link>
             </li>
           ))}
         </ul>
       )}
     </>
   );
-}
+});
 
 function FolderIcon(): React.JSX.Element {
   return (
