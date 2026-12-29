@@ -28,7 +28,7 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Media metadata and video thumbnails | Planned | — | — |
 | Notice deleted media while scanning | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
-| Full-screen photo viewer | Done | Tapping a square opens the file over the grid, and swiping, arrow keys or buttons show the next one. Photos are shown as an uncropped preview of at most 1600 pixels, which the Indexer makes with the thumbnail. Each file has its own address. Videos and photos without a preview show an icon and their name. | [Proposal](proposals/photo-viewer.md) |
+| Full-screen photo viewer | Done | Tapping a square opens the file over the grid, and swiping, arrow keys or buttons show the next one. Photos are shown as an uncropped preview of at most 1600 pixels, which the Indexer makes with the thumbnail. Each file has its own address. Videos and photos without a preview show an icon and their name. | [Proposal](proposals/photo-viewer.md) · [#31](https://github.com/skuligowski/pi-gallery/pull/31) |
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo details, video playback and original downloads | Planned | — | — |
 
