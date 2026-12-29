@@ -1,7 +1,7 @@
 """Makes the thumbnail and preview of one photo in its own process, so a bad photo
 cannot harm the Indexer.
 
-python -m indexer.make_thumbnail PHOTO THUMBNAIL PREVIEW
+python -m indexer.process_photo PHOTO THUMBNAIL PREVIEW
 """
 
 import io

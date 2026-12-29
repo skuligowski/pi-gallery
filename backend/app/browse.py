@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 
 import library
 from app.api_model import ApiModel
-from media import preview_path, ready_thumbnails, thumbnail_path
+from media import preview_path, processed_files, thumbnail_path
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def get_directory(
         # The cause can contain a path, so it goes only to the log.
         logger.warning("Cannot open directory %r: %s", directory_id, error)
         raise HTTPException(404, "Directory not found") from error
-    ready = ready_thumbnails(directory_id)
+    processed = processed_files(directory_id)
     return Directory(
         name=directory.name,
         parents=_links(directory.parents),
@@ -83,7 +83,7 @@ def get_directory(
             _media_file(
                 directory_id,
                 file,
-                ready=(file.name, file.size, file.modified_ns) in ready,
+                processed=(file.name, file.size, file.modified_ns) in processed,
             )
             for file in directory.files
         ],
@@ -131,13 +131,15 @@ def _image(path: FilePath, not_found: str) -> FileResponse:
 
 
 def _media_file(
-    directory_id: str, file: library.MediaFile, *, ready: bool
+    directory_id: str, file: library.MediaFile, *, processed: bool
 ) -> MediaFile:
     return MediaFile(
         name=file.name,
         kind=file.kind,
-        thumbnail_url=_image_url(directory_id, file, "thumbnail") if ready else None,
-        preview_url=_image_url(directory_id, file, "preview") if ready else None,
+        thumbnail_url=_image_url(directory_id, file, "thumbnail")
+        if processed
+        else None,
+        preview_url=_image_url(directory_id, file, "preview") if processed else None,
     )
 
 

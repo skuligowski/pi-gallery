@@ -2,9 +2,9 @@ import sys
 from collections import Counter
 
 from db import initialize
+from indexer.photo_task import run_photo_task
 from indexer.runs import enqueue_scans
-from indexer.scan import HOLD_SECONDS, scan_drive
-from indexer.thumbnail import save_thumbnail
+from indexer.scan_task import HOLD_SECONDS, scan_drive
 from library import drives
 from taskqueue import ExecutionLost, Task, fail, finish, take
 
@@ -20,15 +20,15 @@ def run() -> None:
     _start()
     done: Counter[str] = Counter()
     failed: Counter[str] = Counter()
-    while task := take(["scan", "thumbnail"], HOLD_SECONDS):
+    while task := take(["scan", "photo"], HOLD_SECONDS):
         try:
             succeeded = _execute(task)
         except ExecutionLost as error:
             print(f"{task.type} {task.key}: {error}", flush=True)
             succeeded = False
         (done if succeeded else failed)[task.type] += 1
-    if done["thumbnail"] or failed["thumbnail"]:
-        print(f"thumbnails: {done['thumbnail']} made, {failed['thumbnail']} failed")
+    if done["photo"] or failed["photo"]:
+        print(f"photos: {done['photo']} done, {failed['photo']} failed")
     print("No tasks are waiting")
     if failed:
         sys.exit(1)
@@ -47,7 +47,7 @@ def _execute(task: Task) -> bool:
             finish(task)
             print(f"scan {task.key}: done, {saved} files", flush=True)
         else:
-            save_thumbnail(task)
+            run_photo_task(task)
             finish(task)
     except KeyboardInterrupt:
         fail(task, "stopped")

@@ -87,15 +87,15 @@ failed --selected manual retry--> waiting
 
 The queue keeps progress and failure reasons. A batch is finished when none of its tasks are waiting or running, even if some failed. Totals may grow during scanning. [ADR-0005](adr/0005-task-queue.md) defines batches and duplicates; [ADR-0002](adr/0002-web-and-indexer.md) explains expiring claims, attempt IDs and failure handling.
 
-A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo without an up-to-date thumbnail, including those that failed before, so starting a new scan is the way to retry them.
+A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo whose current version is not processed, including those that failed before, so starting a new scan is the way to retry them.
 
 ### Thumbnails and preview images
 
 Use Pillow for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
 
-One task makes both images of a photo: a 400 × 400 thumbnail and an uncropped preview of at most 1600 pixels. The media subprocess writes temporary files next to the final ones, and the Indexer moves each into place in one step. The files are `thumbnails/3f/3fa2….webp` and `previews/3f/3fa2….webp`, named by a hash of the photo's directory ID and file name. New images replace the old ones.
+One `photo` task makes both images of a photo: a 400 × 400 thumbnail and an uncropped preview of at most 1600 pixels. The media subprocess writes temporary files next to the final ones, and the Indexer moves each into place in one step. The files are `thumbnails/3f/3fa2….webp` and `previews/3f/3fa2….webp`, named by a hash of the photo's directory ID and file name. New images replace the old ones.
 
-Flush both files and their directory entries before recording them in `media_files`, where `has_thumbnail` means that both are ready. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo without recorded images, so the next scan makes them again.
+Flush both files and their directory entries before recording them in `media_files`, where `processed` means that both are ready. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo without recorded images, so the next scan makes them again.
 
 ### Upgrades
 

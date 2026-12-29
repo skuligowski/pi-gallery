@@ -1,4 +1,4 @@
-"""Makes and saves the thumbnail and preview of one photo."""
+"""Does the photo task: makes and saves the thumbnail and preview of one photo."""
 
 import os
 import subprocess
@@ -6,25 +6,25 @@ import sys
 from pathlib import Path, PurePath
 
 from library import resolve_file
-from media import preview_path, record_thumbnail, thumbnail_path
+from media import mark_processed, preview_path, thumbnail_path
 from taskqueue import Task
 
 TIMEOUT_SECONDS = 60
 
 
-class ThumbnailFailed(Exception):
+class PhotoFailed(Exception):
     """The photo is damaged or takes too long."""
 
 
-def can_have_thumbnail(name: str) -> bool:
+def can_process(name: str) -> bool:
     return PurePath(name).suffix.lower() in (".jpg", ".jpeg")
 
 
-def thumbnail_key(directory_id: str, name: str) -> str:
+def photo_key(directory_id: str, name: str) -> str:
     return f"{directory_id}/{name}"
 
 
-def save_thumbnail(task: Task) -> None:
+def run_photo_task(task: Task) -> None:
     """Make the thumbnail and preview of the photo named by the task's key."""
     directory_id, _, name = task.key.partition("/")
     photo = resolve_file(directory_id, name)
@@ -42,24 +42,24 @@ def save_thumbnail(task: Task) -> None:
             temporary.unlink(missing_ok=True)
     for final in finals:
         _flush_directory(final.parent)
-    record_thumbnail(directory_id, name, source.st_size, source.st_mtime_ns)
+    mark_processed(directory_id, name, source.st_size, source.st_mtime_ns)
 
 
 def _run_process(photo: Path, outputs: list[Path]) -> None:
-    command = [sys.executable, "-m", "indexer.make_thumbnail", photo, *outputs]
+    command = [sys.executable, "-m", "indexer.process_photo", photo, *outputs]
     try:
         result = subprocess.run(
             command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
         )
     except subprocess.TimeoutExpired as error:
-        raise ThumbnailFailed(
+        raise PhotoFailed(
             f"{photo}: took longer than {TIMEOUT_SECONDS} seconds"
         ) from error
     if result.returncode:
         # The last line of a Python traceback names the error.
         lines = result.stderr.strip().splitlines()
         reason = lines[-1] if lines else f"process ended with {result.returncode}"
-        raise ThumbnailFailed(f"{photo}: {reason}")
+        raise PhotoFailed(f"{photo}: {reason}")
 
 
 def _flush_directory(directory: Path) -> None:

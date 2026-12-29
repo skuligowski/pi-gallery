@@ -9,7 +9,7 @@ from db import connect, data_dir
 
 def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None:
     """Add or update a directory's files, each a name, size and modification time.
-    A changed file needs a new thumbnail."""
+    A changed file must be processed again."""
     rows = [(directory_id, *file) for file in files]
     if not rows:
         return
@@ -19,30 +19,30 @@ def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None
             "INSERT INTO media_files (directory_id, name, size, modified_ns) "
             "VALUES (?, ?, ?, ?) ON CONFLICT (directory_id, name) "
             "DO UPDATE SET size = excluded.size, modified_ns = excluded.modified_ns, "
-            "has_thumbnail = has_thumbnail AND size = excluded.size "
+            "processed = processed AND size = excluded.size "
             "AND modified_ns = excluded.modified_ns",
             rows,
         )
         connection.execute("COMMIT")
 
 
-def names_without_thumbnail(directory_id: str) -> set[str]:
-    """Saved files of a directory that have no up-to-date thumbnail."""
+def unprocessed_names(directory_id: str) -> set[str]:
+    """Saved files of a directory whose current version is not processed."""
     with connect() as connection:
         rows = connection.execute(
-            "SELECT name FROM media_files WHERE directory_id = ? AND NOT has_thumbnail",
+            "SELECT name FROM media_files WHERE directory_id = ? AND NOT processed",
             (directory_id,),
         ).fetchall()
     return {name for (name,) in rows}
 
 
-def ready_thumbnails(directory_id: str) -> set[tuple[str, int, int]]:
+def processed_files(directory_id: str) -> set[tuple[str, int, int]]:
     """Name, size and modification time of each file whose thumbnail and preview
     are ready."""
     with connect() as connection:
         rows = connection.execute(
             "SELECT name, size, modified_ns FROM media_files "
-            "WHERE directory_id = ? AND has_thumbnail",
+            "WHERE directory_id = ? AND processed",
             (directory_id,),
         )
         return set(rows)
@@ -64,12 +64,12 @@ def _image_path(kind: str, directory_id: str, name: str) -> Path:
     return data_dir() / kind / digest[:2] / f"{digest}.webp"
 
 
-def record_thumbnail(directory_id: str, name: str, size: int, modified_ns: int) -> None:
+def mark_processed(directory_id: str, name: str, size: int, modified_ns: int) -> None:
     """Mark the thumbnail and preview as made, unless the saved file is a different
     version."""
     with connect() as connection:
         connection.execute(
-            "UPDATE media_files SET has_thumbnail = 1 "
+            "UPDATE media_files SET processed = 1 "
             "WHERE directory_id = ? AND name = ? AND size = ? AND modified_ns = ?",
             (directory_id, name, size, modified_ns),
         )
