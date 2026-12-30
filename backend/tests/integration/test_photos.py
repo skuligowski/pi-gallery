@@ -1,9 +1,12 @@
+import json
 import os
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PIL import Image, ImageCms
+from PIL.ExifTags import GPS, IFD, Base
 
 import indexer.main
 import indexer.photo_task
@@ -230,3 +233,129 @@ def test_after_ctrl_c_the_next_run_continues_with_the_waiting_photos(
 
     indexer.main.run()
     assert sorted(state for _, state, _ in tasks()) == ["done", "failed"]
+
+
+def camera_data(**changes: object) -> Image.Exif:
+    """What an iPhone lying on its side saves in Rio de Janeiro."""
+    values: dict[str, object] = {
+        "Make": "Apple",
+        "Model": "iPhone 13\0",
+        "Orientation": 6,
+        "DateTimeOriginal": "2024:07:12 14:03:22",
+        "ExposureTime": 1 / 120,
+        "FNumber": 1.6,
+        "ISOSpeedRatings": 50,
+        "FocalLength": 5.1,
+        "GPSLatitudeRef": "S",
+        "GPSLatitude": (22.0, 57.0, 6.84),
+        "GPSLongitudeRef": "W",
+        "GPSLongitude": (43.0, 12.0, 37.8),
+    } | changes
+    exif = Image.Exif()
+    for name, value in values.items():
+        if name.startswith("GPS"):
+            exif.get_ifd(IFD.GPSInfo)[GPS[name]] = value
+        elif name in ("Make", "Model", "Orientation"):
+            exif[Base[name]] = value
+        else:
+            exif.get_ifd(IFD.Exif)[Base[name]] = value
+    return exif
+
+
+def saved_details(name: str) -> tuple[str | None, dict[str, Any] | None]:
+    """Date taken, and the other details that are not empty."""
+    with connect() as connection:
+        ((taken_at, details),) = connection.execute(
+            "SELECT taken_at, details FROM media_files WHERE name = ?", (name,)
+        ).fetchall()
+    if details is None:
+        return taken_at, None
+    return taken_at, {k: v for k, v in json.loads(details).items() if v is not None}
+
+
+def test_the_details_of_a_photo_are_saved(drive: Path) -> None:
+    write_photo(drive / "a.jpg", exif=camera_data())
+    assert index() == 0
+
+    taken_at, details = saved_details("a.jpg")
+    assert taken_at == "2024-07-12T14:03:22"
+    assert details == {
+        "width": 900,
+        "height": 1200,
+        "camera": "Apple iPhone 13",
+        "exposure_seconds": pytest.approx(1 / 120, abs=1e-5),
+        "aperture": 1.6,
+        "iso": 50,
+        "focal_length_mm": 5.1,
+        "latitude": pytest.approx(-22.9519, abs=1e-5),
+        "longitude": pytest.approx(-43.2105, abs=1e-5),
+    }
+    for image in [thumbnail("a.jpg"), preview("a.jpg")]:
+        assert b"iPhone" not in image.read_bytes()
+        with Image.open(image) as opened:
+            assert not opened.getexif()
+
+
+def test_width_and_height_are_those_of_the_original(drive: Path) -> None:
+    # Large enough to be read at half its size.
+    Image.new("RGB", (6600, 6400)).save(drive / "large.jpg", "JPEG")
+    assert index() == 0
+    assert saved_details("large.jpg") == (None, {"width": 6600, "height": 6400})
+
+
+def test_missing_and_senseless_details_stay_empty(drive: Path) -> None:
+    write_photo(drive / "none.jpg")
+    senseless = camera_data(
+        Make="NIKON CORPORATION",
+        Model="NIKON D90",
+        DateTimeOriginal="0000:00:00 00:00:00",
+        ExposureTime=0.0,
+        GPSLatitude=(222.0, 0.0, 0.0),
+    )
+    write_photo(drive / "senseless.jpg", exif=senseless)
+    assert index() == 0
+
+    assert saved_details("none.jpg") == (None, {"width": 1200, "height": 900})
+    taken_at, details = saved_details("senseless.jpg")
+    assert taken_at is None and details is not None
+    assert details["camera"] == "NIKON D90"
+    assert details["aperture"] == 1.6
+    assert not details.keys() & {"exposure_seconds", "latitude", "longitude"}
+
+
+def test_broken_camera_data_does_not_stop_the_images(drive: Path) -> None:
+    good = camera_data().tobytes()
+    broken = {
+        "text.jpg": b"Exif\0\0not camera data",
+        "header.jpg": good[:14],
+        "cut.jpg": good[: len(good) // 2],
+        "noise.jpg": good[:20] + b"\xff" * (len(good) - 20),
+    }
+    for name, exif in broken.items():
+        write_photo(drive / name, exif=exif)
+    assert index() == 0
+
+    for name in broken:
+        assert thumbnail(name).exists() and preview(name).exists()
+        assert (saved_details(name)[1] or {}).keys() >= {"width", "height"}
+
+
+def test_a_changed_photo_has_no_details_until_it_is_processed_again(
+    drive: Path,
+) -> None:
+    photo = write_photo(drive / "a.jpg", exif=camera_data())
+    assert index() == 0
+    indexer.main.enqueue()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(indexer.main, "run_photo_task", lambda task: None)
+        indexer.main.run()
+        assert saved_details("a.jpg")[0] == "2024-07-12T14:03:22"
+
+        write_photo(photo, exif=camera_data(DateTimeOriginal="2025:01:02 03:04:05"))
+        os.utime(photo, ns=(1, 1))
+        indexer.main.enqueue()
+        indexer.main.run()
+        assert saved_details("a.jpg") == (None, None)
+
+    assert index() == 0
+    assert saved_details("a.jpg")[0] == "2025-01-02T03:04:05"
