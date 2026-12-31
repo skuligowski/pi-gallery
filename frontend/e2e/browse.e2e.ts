@@ -10,6 +10,11 @@ test('a user walks from the drives to a photo, back, up and by a copied address'
   const beach = page.getByRole('img', { name: 'beach.jpg' });
   await expect(beach).toBeVisible();
   await expect(beach).toHaveJSProperty('naturalWidth', 400);
+  const waves = page.getByRole('link', { name: 'waves.mp4 Video' });
+  await expect(waves.getByRole('img', { name: 'waves.mp4' })).toHaveJSProperty(
+    'naturalWidth',
+    400,
+  );
   await expect(page).toHaveTitle('07 Summer');
   const address = page.url();
 

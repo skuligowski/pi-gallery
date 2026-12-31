@@ -8,14 +8,17 @@ export function MediaTile({ file }: { file: MediaFile }): React.JSX.Element {
 
   if (file.thumbnailUrl && !failed) {
     return (
-      <img
-        className={styles.tile}
-        // Must come before src, or Safari starts loading at once.
-        loading="lazy"
-        src={file.thumbnailUrl}
-        alt={file.name}
-        onError={() => setFailed(true)}
-      />
+      <div className={styles.picture}>
+        <img
+          className={styles.tile}
+          // Must come before src, or Safari starts loading at once.
+          loading="lazy"
+          src={file.thumbnailUrl}
+          alt={file.name}
+          onError={() => setFailed(true)}
+        />
+        {file.kind === 'video' && <KindIcon kind="video" />}
+      </div>
     );
   }
   return (

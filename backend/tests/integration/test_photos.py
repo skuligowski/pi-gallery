@@ -9,7 +9,7 @@ from PIL import Image, ImageCms
 from PIL.ExifTags import GPS, IFD, Base
 
 import indexer.main
-import indexer.photo_task
+import indexer.media_work
 from db import connect
 from media import preview_path, thumbnail_path
 
@@ -178,7 +178,7 @@ def test_a_failed_photo_is_tried_again_even_when_unchanged(
     drive: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     write_photo(drive / "slow.jpg")
-    monkeypatch.setattr(indexer.photo_task, "TIMEOUT_SECONDS", 0.001)
+    monkeypatch.setattr(indexer.media_work, "TIMEOUT_SECONDS", 0.001)
     started = time.monotonic()
     assert index() == 1
     assert time.monotonic() - started < 5
@@ -186,7 +186,7 @@ def test_a_failed_photo_is_tried_again_even_when_unchanged(
     assert state == "failed" and "took longer" in str(reason)
     assert list(thumbnail("slow.jpg").parent.iterdir()) == []
 
-    monkeypatch.setattr(indexer.photo_task, "TIMEOUT_SECONDS", 60)
+    monkeypatch.setattr(indexer.media_work, "TIMEOUT_SECONDS", 60)
     assert index() == 0
     assert tasks()[1:] == [("slow.jpg", "done", None)]
 
@@ -209,8 +209,8 @@ def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
     assert len(tasks()) == 2
 
 
-def test_other_formats_and_videos_get_no_task(drive: Path) -> None:
-    for name in ["a.heic", "b.png", "c.mp4"]:
+def test_other_photo_formats_get_no_task(drive: Path) -> None:
+    for name in ["a.heic", "b.png"]:
         (drive / name).write_bytes(b"x")
     assert index() == 0
     assert tasks() == []
@@ -226,7 +226,7 @@ def test_after_ctrl_c_the_next_run_continues_with_the_waiting_photos(
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr(indexer.photo_task.subprocess, "run", interrupt)
+        patch.setattr(indexer.media_work.subprocess, "run", interrupt)
         assert index() == 130
     assert sorted(state for _, state, _ in tasks()) == ["failed", "waiting"]
     assert "stopped" in [reason for _, _, reason in tasks()]

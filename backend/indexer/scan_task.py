@@ -1,7 +1,15 @@
-"""Saves every media file on one drive and queues the photos to process."""
+"""Saves every media file on one drive and queues the photos and videos to
+process."""
 
-from indexer.photo_task import can_process, photo_key
-from library import DriveUnavailable, NotFound, list_directory, list_drives
+from indexer.media_work import file_key
+from indexer.photo_task import can_process
+from library import (
+    DriveUnavailable,
+    MediaKind,
+    NotFound,
+    list_directory,
+    list_drives,
+)
 from media import save_files, unprocessed_names
 from taskqueue import Task, add_all, extend
 
@@ -39,15 +47,12 @@ def scan_drive(task: Task) -> int:
             [(file.name, file.size, file.modified_ns) for file in directory.files],
         )
         saved += len(directory.files)
-        unprocessed = unprocessed_names(directory_id)
-        add_all(
-            "photo",
-            [
-                photo_key(directory_id, file.name)
-                for file in directory.files
-                if file.name in unprocessed and can_process(file.name)
-            ],
-        )
+        names = unprocessed_names(directory_id)
+        unprocessed = [file for file in directory.files if file.name in names]
+        photos = [file.name for file in unprocessed if can_process(file.name)]
+        videos = [file.name for file in unprocessed if file.kind is MediaKind.VIDEO]
+        add_all("photo", [file_key(directory_id, name) for name in photos])
+        add_all("video", [file_key(directory_id, name) for name in videos])
         pending += [link.directory_id for link in directory.directories]
     if problems:
         raise ScanFailed(f"{problems[0]} (unreadable directories: {len(problems)})")

@@ -1,10 +1,10 @@
 import sys
-from collections import Counter
 
 from db import initialize
 from indexer.photo_task import run_photo_task
 from indexer.runs import enqueue_scans
 from indexer.scan_task import HOLD_SECONDS, scan_drive
+from indexer.video_task import run_video_task
 from library import drives
 from taskqueue import ExecutionLost, Task, fail, finish, take
 
@@ -18,19 +18,17 @@ def enqueue() -> None:
 def run() -> None:
     """Work until no tasks are waiting; exit unsuccessfully if any of them failed."""
     _start()
-    done: Counter[str] = Counter()
-    failed: Counter[str] = Counter()
-    while task := take(["scan", "photo"], HOLD_SECONDS):
+    failed = 0
+    while task := take(["scan", "photo", "video"], HOLD_SECONDS):
         try:
             succeeded = _execute(task)
         except ExecutionLost as error:
             print(f"{task.type} {task.key}: {error}", flush=True)
             succeeded = False
-        (done if succeeded else failed)[task.type] += 1
-    if done["photo"] or failed["photo"]:
-        print(f"photos: {done['photo']} done, {failed['photo']} failed")
+        failed += not succeeded
     print("No tasks are waiting")
     if failed:
+        print(f"Failed tasks: {failed}")
         sys.exit(1)
 
 
@@ -40,15 +38,15 @@ def _start() -> None:
 
 
 def _execute(task: Task) -> bool:
-    """Do one task and record how it ended."""
+    """Do one task, which reports its own success, and record how it ended."""
     try:
         if task.type == "scan":
-            saved = scan_drive(task)
-            finish(task)
-            print(f"scan {task.key}: done, {saved} files", flush=True)
-        else:
+            scan_drive(task)
+        elif task.type == "photo":
             run_photo_task(task)
-            finish(task)
+        else:
+            run_video_task(task)
+        finish(task)
     except KeyboardInterrupt:
         fail(task, "stopped")
         print(f"{task.type} {task.key}: stopped")

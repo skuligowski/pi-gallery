@@ -94,8 +94,12 @@ def test_a_scan_saves_the_sample_library(
         beach.st_size,
         beach.st_mtime_ns,
     ) in rows
-    assert sorted(row[1] for row in rows) == ["beach.jpg", "tree.jpg"]
-    assert "scan sample: done, 2 files" in capsys.readouterr().out
+    assert sorted(row[1] for row in rows) == [
+        "beach.jpg",
+        "tree.jpg",
+        "waves.mp4",
+    ]
+    assert "scan sample: done, 3 files" in capsys.readouterr().out
 
 
 def test_only_visible_media_is_saved(drive: Path) -> None:
@@ -112,10 +116,10 @@ def test_scanning_again_adds_new_and_updates_changed_files(drive: Path) -> None:
 
     changed.write_bytes(b"longer")
     os.utime(changed, ns=(1, 1))
-    write(drive / "2024" / "new.mp4")
+    write(drive / "2024" / "new.heic")
     assert scan() == 0
 
-    assert saved() == [("changed.jpg", 6), ("new.mp4", 3), ("same.jpg", 3)]
+    assert saved() == [("changed.jpg", 6), ("new.heic", 3), ("same.jpg", 3)]
     with connect() as connection:
         assert connection.execute(
             "SELECT modified_ns FROM media_files WHERE name = 'changed.jpg'"

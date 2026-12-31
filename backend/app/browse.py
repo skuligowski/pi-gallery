@@ -33,7 +33,7 @@ class MediaFile(ApiModel):
     # None: no up-to-date image
     thumbnail_url: str | None
     preview_url: str | None
-    # The camera's local time, without a zone, or else the file date in UTC, with Z.
+    # The camera's local time, without a zone, or else a time in UTC, with Z.
     taken_at: str
 
 
@@ -146,7 +146,9 @@ def _media_file(
         thumbnail_url=_image_url(directory_id, file, "thumbnail")
         if processed
         else None,
-        preview_url=_image_url(directory_id, file, "preview") if processed else None,
+        preview_url=_image_url(directory_id, file, "preview")
+        if processed and file.kind is library.MediaKind.PHOTO
+        else None,
         taken_at=(processed and processed.taken_at) or _file_date(file),
     )
 
