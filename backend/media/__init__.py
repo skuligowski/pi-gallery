@@ -1,15 +1,17 @@
 """What the app knows about the media files on the drives."""
 
 import hashlib
+import json
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 from db import connect, data_dir
 
 
 def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None:
     """Add or update a directory's files, each a name, size and modification time.
-    A changed file must be processed again."""
+    A changed file loses its details and must be processed again."""
     rows = [(directory_id, *file) for file in files]
     if not rows:
         return
@@ -19,8 +21,8 @@ def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None
             "INSERT INTO media_files (directory_id, name, size, modified_ns) "
             "VALUES (?, ?, ?, ?) ON CONFLICT (directory_id, name) "
             "DO UPDATE SET size = excluded.size, modified_ns = excluded.modified_ns, "
-            "processed = processed AND size = excluded.size "
-            "AND modified_ns = excluded.modified_ns",
+            "processed = 0, taken_at = NULL, details = NULL "
+            "WHERE size != excluded.size OR modified_ns != excluded.modified_ns",
             rows,
         )
         connection.execute("COMMIT")
@@ -64,12 +66,20 @@ def _image_path(kind: str, directory_id: str, name: str) -> Path:
     return data_dir() / kind / digest[:2] / f"{digest}.webp"
 
 
-def mark_processed(directory_id: str, name: str, size: int, modified_ns: int) -> None:
-    """Mark the thumbnail and preview as made, unless the saved file is a different
-    version."""
+def mark_processed(
+    directory_id: str,
+    name: str,
+    size: int,
+    modified_ns: int,
+    *,
+    taken_at: str | None,
+    details: dict[str, Any],
+) -> None:
+    """Save the details and mark the thumbnail and preview as made, unless the saved
+    file is a different version. taken_at is the camera's local time."""
     with connect() as connection:
         connection.execute(
-            "UPDATE media_files SET processed = 1 "
+            "UPDATE media_files SET processed = 1, taken_at = ?, details = ? "
             "WHERE directory_id = ? AND name = ? AND size = ? AND modified_ns = ?",
-            (directory_id, name, size, modified_ns),
+            (taken_at, json.dumps(details), directory_id, name, size, modified_ns),
         )
