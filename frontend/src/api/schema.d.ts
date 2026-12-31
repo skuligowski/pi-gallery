@@ -143,6 +143,8 @@ export interface components {
             name: string;
             /** Previewurl */
             previewUrl: string | null;
+            /** Takenat */
+            takenAt: string;
             /** Thumbnailurl */
             thumbnailUrl: string | null;
         };
