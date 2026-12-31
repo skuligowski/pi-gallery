@@ -85,7 +85,7 @@ def test_a_photo_gets_a_square_thumbnail_and_stays_unchanged(
         assert is_close(image.getpixel((20, 200)), RED)
         assert is_close(image.getpixel((380, 200)), BLUE)
     assert (photo.read_bytes(), photo.stat().st_mtime_ns) == before
-    assert "photos: 1 done, 0 failed" in capsys.readouterr().out
+    assert "photo: 1 done, 0 failed" in capsys.readouterr().out
 
 
 def test_a_rotated_photo_is_upright_and_loses_its_camera_data(drive: Path) -> None:
@@ -195,10 +195,9 @@ def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
     photo = write_photo(drive / "a.jpg")
     original = indexer.main.scan_drive
 
-    def change_after_scan(task: object) -> int:
-        saved = original(task)  # type: ignore[arg-type]
+    def change_after_scan(task: object) -> None:
+        original(task)  # type: ignore[arg-type]
         os.utime(photo, ns=(1, 1))
-        return saved
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(indexer.main, "scan_drive", change_after_scan)

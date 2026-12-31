@@ -1,4 +1,5 @@
 import sys
+from collections import Counter
 
 from db import initialize
 from indexer.photo_task import run_photo_task
@@ -18,17 +19,19 @@ def enqueue() -> None:
 def run() -> None:
     """Work until no tasks are waiting; exit unsuccessfully if any of them failed."""
     _start()
-    failed = 0
+    done: Counter[str] = Counter()
+    failed: Counter[str] = Counter()
     while task := take(["scan", "photo", "video"], HOLD_SECONDS):
         try:
             succeeded = _execute(task)
         except ExecutionLost as error:
             print(f"{task.type} {task.key}: {error}", flush=True)
             succeeded = False
-        failed += not succeeded
+        (done if succeeded else failed)[task.type] += 1
+    for kind in done | failed:
+        print(f"{kind}: {done[kind]} done, {failed[kind]} failed")
     print("No tasks are waiting")
     if failed:
-        print(f"Failed tasks: {failed}")
         sys.exit(1)
 
 
@@ -38,7 +41,7 @@ def _start() -> None:
 
 
 def _execute(task: Task) -> bool:
-    """Do one task, which reports its own success, and record how it ended."""
+    """Do one task and record how it ended."""
     try:
         if task.type == "scan":
             scan_drive(task)

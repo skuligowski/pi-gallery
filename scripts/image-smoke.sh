@@ -52,8 +52,8 @@ indexed=$(docker run --rm --entrypoint sh -v "$PWD/sample-library/sample:/drives
   -e PI_GALLERY_DRIVES='[{"id": "sample", "name": "Sample", "path": "/drives/sample"}]' \
   pi-gallery -c 'pi=/app/.venv/bin/pi-gallery; $pi indexer enqueue && $pi indexer run') \
   || fail "the Indexer failed: $indexed"
-echo "$indexed" | grep "photos: 2 done, 0 failed" || fail "the Indexer did not process 2 photos"
-echo "$indexed" | grep "videos: 1 done, 0 failed" || fail "the Indexer did not process 1 video"
+echo "$indexed" | grep "photo: 2 done, 0 failed" || fail "the Indexer did not process 2 photos"
+echo "$indexed" | grep "video: 1 done, 0 failed" || fail "the Indexer did not process 1 video"
 echo "image-smoke: ok - the Indexer processes photos and videos"
 
 # Scenario: Stopping the container (137 means Docker had to kill it)

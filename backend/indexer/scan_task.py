@@ -21,8 +21,8 @@ class ScanFailed(Exception):
     """The drive could not be scanned completely; what was read is saved."""
 
 
-def scan_drive(task: Task) -> int:
-    """Walk the drive named by the task's key; return the number of files saved."""
+def scan_drive(task: Task) -> None:
+    """Walk the drive named by the task's key and save the files on it."""
     root = next((root for root in list_drives() if root.drive_id == task.key), None)
     if root is None:
         raise ScanFailed(f"Drive {task.key} is not configured")
@@ -56,4 +56,4 @@ def scan_drive(task: Task) -> int:
         pending += [link.directory_id for link in directory.directories]
     if problems:
         raise ScanFailed(f"{problems[0]} (unreadable directories: {len(problems)})")
-    return saved
+    print(f"scan {task.key}: done, {saved} files", flush=True)

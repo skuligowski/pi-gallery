@@ -152,7 +152,9 @@ def test_a_damaged_video_fails_alone_and_is_tried_again(
     assert found["cut.mp4"][0] == "failed" and found["cut.mp4"][1]
     assert listed(client)["cut.mp4"]["thumbnailUrl"] is None
     assert not thumbnail(client, "cut.mp4").exists()
-    assert "videos: 1 done, 1 failed" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "/cut.mp4: failed: " in printed
+    assert "video: 1 done, 1 failed" in printed
 
     (drive / "cut.mp4").write_bytes(good)
     assert index() == 0

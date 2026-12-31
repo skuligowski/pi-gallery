@@ -208,8 +208,9 @@ def test_a_scan_can_take_longer_than_one_time_limit(
     task = take(["scan"], 1)
     assert task is not None
     started = time.monotonic()
-    assert indexer.scan_task.scan_drive(task) == 5
+    indexer.scan_task.scan_drive(task)
     assert time.monotonic() - started > 1
+    assert len(saved()) == 5
     finish(task)
 
 
@@ -231,7 +232,7 @@ def test_a_scan_whose_task_is_lost_stops(drive: Path) -> None:
 def test_an_interrupted_or_broken_scan_fails_with_its_reason(
     monkeypatch: pytest.MonkeyPatch, error: BaseException, code: int, reason: str
 ) -> None:
-    def broken(task: object) -> int:
+    def broken(task: object) -> None:
         raise error
 
     monkeypatch.setattr(indexer.main, "scan_drive", broken)
