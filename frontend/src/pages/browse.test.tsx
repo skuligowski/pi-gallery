@@ -194,6 +194,27 @@ describe('directory page', () => {
     expect(rowTexts()).toEqual(['a.jpg', 'b.heic', 'c.mp4']);
   });
 
+  it('shows a play icon on the thumbnail of a video, and none on a photo', async () => {
+    const file = (name: string, kind: MediaFile['kind']): MediaFile => ({
+      name,
+      kind,
+      thumbnailUrl: `/api/directories/x/files/${name}/thumbnail?v=1`,
+      previewUrl: null,
+      takenAt: '2024-07-12T14:03:22',
+    });
+    stubApi({
+      '/api/directories/x': {
+        ...empty,
+        files: [file('a.jpg', 'photo'), file('b.mov', 'video')],
+      },
+    });
+    renderAt('/library/x');
+
+    const video = await screen.findByRole('link', { name: /^b.mov/ });
+    expect(within(video).getByRole('img', { name: 'b.mov' })).toBeTruthy();
+    expect(screen.getAllByRole('img', { name: 'Video' })).toHaveLength(1);
+  });
+
   it('links every parent in the path, in order', async () => {
     stubApi({ '/api/directories/summer': summer });
     renderAt('/library/summer');

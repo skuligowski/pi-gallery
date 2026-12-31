@@ -46,8 +46,8 @@ def test_only_an_indexed_photo_has_a_thumbnail_address(
 ) -> None:
     write_photo(drive / "a.jpg")
     (drive / "b.heic").write_bytes(b"x")
-    (drive / "c.mp4").write_bytes(b"x")
     index()
+    (drive / "c.mp4").write_bytes(b"x")
     write_photo(drive / "new.jpg")
 
     urls = thumbnail_urls(client)

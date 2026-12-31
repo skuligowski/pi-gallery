@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test for the Docker image. Starts the image `pi-gallery` with
 # docker-compose.example.yml and checks that it becomes healthy, serves the API
-# and UI, processes photos, and stops with exit code 0 or 143.
+# and UI, processes photos and videos, and stops with exit code 0 or 143.
 # It is not part of scripts/check.sh, because the gates must run without Docker.
 #
 #   docker build -t pi-gallery .
@@ -46,13 +46,15 @@ script=$(echo "$page" | sed -n 's/.*<script[^>]* src="\([^"]*\.js\)".*/\1/p' | h
 curl -fsS -o /dev/null "$URL$script" || fail "the script $script does not answer 200"
 echo "image-smoke: ok - the image serves the API and the UI"
 
-# Scenario: The Indexer in the image processes photos
-docker run --rm --entrypoint sh -v "$PWD/sample-library/sample:/drives/sample:ro" \
+# Scenario: The Indexer in the image processes photos and videos
+indexed=$(docker run --rm --entrypoint sh -v "$PWD/sample-library/sample:/drives/sample:ro" \
   -e PI_GALLERY_DATA_DIR=/tmp/data \
   -e PI_GALLERY_DRIVES='[{"id": "sample", "name": "Sample", "path": "/drives/sample"}]' \
-  pi-gallery -c 'pi=/app/.venv/bin/pi-gallery; $pi indexer enqueue && $pi indexer run' \
-  | grep "photos: 2 done, 0 failed" || fail "the Indexer did not process 2 photos"
-echo "image-smoke: ok - the Indexer processes photos"
+  pi-gallery -c 'pi=/app/.venv/bin/pi-gallery; $pi indexer enqueue && $pi indexer run') \
+  || fail "the Indexer failed: $indexed"
+echo "$indexed" | grep "photo: 2 done, 0 failed" || fail "the Indexer did not process 2 photos"
+echo "$indexed" | grep "video: 1 done, 0 failed" || fail "the Indexer did not process 1 video"
+echo "image-smoke: ok - the Indexer processes photos and videos"
 
 # Scenario: Stopping the container (137 means Docker had to kill it)
 "${COMPOSE[@]}" stop

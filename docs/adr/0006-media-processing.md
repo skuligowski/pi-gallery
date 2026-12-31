@@ -8,7 +8,7 @@
 
 Use Pillow for photos, ffprobe to inspect video codecs, and ffmpeg to extract video thumbnail frames. Never modify originals or transcode videos.
 
-- Support JPG photos and H.264 video in MOV/MP4 files. Unsupported media is listed but its processing task is skipped.
+- Support JPG photos, and make a thumbnail of every video that ffmpeg can read, whether or not browsers can play it. Other photo formats are listed but not processed.
 - Make square, centre-cropped thumbnails and uncropped photo previews sized for phones. Respect rotation and convert output colours to sRGB.
 - Read JPGs at reduced size, but at least twice the size of the output, then shrink them with the Lanczos filter.
 - Start with WebP output. Read metadata while processing.

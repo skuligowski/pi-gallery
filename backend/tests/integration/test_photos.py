@@ -9,7 +9,7 @@ from PIL import Image, ImageCms
 from PIL.ExifTags import GPS, IFD, Base
 
 import indexer.main
-import indexer.photo_task
+import indexer.media_work
 from db import connect
 from media import preview_path, thumbnail_path
 
@@ -85,7 +85,7 @@ def test_a_photo_gets_a_square_thumbnail_and_stays_unchanged(
         assert is_close(image.getpixel((20, 200)), RED)
         assert is_close(image.getpixel((380, 200)), BLUE)
     assert (photo.read_bytes(), photo.stat().st_mtime_ns) == before
-    assert "photos: 1 done, 0 failed" in capsys.readouterr().out
+    assert "photo: 1 done, 0 failed" in capsys.readouterr().out
 
 
 def test_a_rotated_photo_is_upright_and_loses_its_camera_data(drive: Path) -> None:
@@ -178,7 +178,7 @@ def test_a_failed_photo_is_tried_again_even_when_unchanged(
     drive: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     write_photo(drive / "slow.jpg")
-    monkeypatch.setattr(indexer.photo_task, "TIMEOUT_SECONDS", 0.001)
+    monkeypatch.setattr(indexer.media_work, "TIMEOUT_SECONDS", 0.001)
     started = time.monotonic()
     assert index() == 1
     assert time.monotonic() - started < 5
@@ -186,7 +186,7 @@ def test_a_failed_photo_is_tried_again_even_when_unchanged(
     assert state == "failed" and "took longer" in str(reason)
     assert list(thumbnail("slow.jpg").parent.iterdir()) == []
 
-    monkeypatch.setattr(indexer.photo_task, "TIMEOUT_SECONDS", 60)
+    monkeypatch.setattr(indexer.media_work, "TIMEOUT_SECONDS", 60)
     assert index() == 0
     assert tasks()[1:] == [("slow.jpg", "done", None)]
 
@@ -195,10 +195,9 @@ def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
     photo = write_photo(drive / "a.jpg")
     original = indexer.main.scan_drive
 
-    def change_after_scan(task: object) -> int:
-        saved = original(task)  # type: ignore[arg-type]
+    def change_after_scan(task: object) -> None:
+        original(task)  # type: ignore[arg-type]
         os.utime(photo, ns=(1, 1))
-        return saved
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(indexer.main, "scan_drive", change_after_scan)
@@ -209,8 +208,8 @@ def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
     assert len(tasks()) == 2
 
 
-def test_other_formats_and_videos_get_no_task(drive: Path) -> None:
-    for name in ["a.heic", "b.png", "c.mp4"]:
+def test_other_photo_formats_get_no_task(drive: Path) -> None:
+    for name in ["a.heic", "b.png"]:
         (drive / name).write_bytes(b"x")
     assert index() == 0
     assert tasks() == []
@@ -226,7 +225,7 @@ def test_after_ctrl_c_the_next_run_continues_with_the_waiting_photos(
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr(indexer.photo_task.subprocess, "run", interrupt)
+        patch.setattr(indexer.media_work.subprocess, "run", interrupt)
         assert index() == 130
     assert sorted(state for _, state, _ in tasks()) == ["failed", "waiting"]
     assert "stopped" in [reason for _, _, reason in tasks()]

@@ -6,7 +6,6 @@ python -m indexer.process_photo PHOTO THUMBNAIL PREVIEW
 
 import io
 import json
-import os
 import sys
 
 from PIL import Image, ImageCms, ImageOps
@@ -42,10 +41,7 @@ def _save(image: Image.Image, profile: bytes | None, output: str) -> None:
     converted = _to_srgb(image, profile)
     # Pillow would otherwise copy the old colour profile and camera data.
     converted.info.clear()
-    with open(output, "wb") as file:
-        converted.save(file, "WEBP", quality=75)
-        file.flush()
-        os.fsync(file.fileno())
+    converted.save(output, "WEBP", quality=75)
 
 
 def _to_srgb(image: Image.Image, profile: bytes | None) -> Image.Image:

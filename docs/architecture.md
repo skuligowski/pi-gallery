@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes thumbnails and previews of photos and saves their details. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; processing videos is not implemented yet; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes thumbnails of photos and videos and previews of photos, and saves their details. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -87,7 +87,7 @@ failed --selected manual retry--> waiting
 
 The queue keeps progress and failure reasons. A batch is finished when none of its tasks are waiting or running, even if some failed. Totals may grow during scanning. [ADR-0005](adr/0005-task-queue.md) defines batches and duplicates; [ADR-0002](adr/0002-web-and-indexer.md) explains expiring claims, attempt IDs and failure handling.
 
-A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo whose current version is not processed, including those that failed before, so starting a new scan is the way to retry them.
+A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo and every video whose current version is not processed, including those that failed before, so starting a new scan is the way to retry them.
 
 ### Thumbnails and preview images
 
@@ -98,6 +98,8 @@ One `photo` task makes both images of a photo: a 400 × 400 thumbnail and an unc
 The subprocess also reads the photo's details and prints them as JSON; the Indexer saves them in `media_files`. `taken_at` is the date taken on the camera's clock, without a time zone. The directory API returns it as `takenAt`, or the file date in UTC when it is empty or the file has changed since, and the page sorts the files by it, oldest first. `details` is a JSON text with the size, camera, exposure and location. Location stays in the database: never log it or return it from the API without a decision to show it.
 
 Flush both files and their directory entries before recording them in `media_files`, where `processed` means that both are ready and the details are saved. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo unprocessed, so the next scan queues it again. A scan that finds a changed photo removes its old details.
+
+One `video` task makes the thumbnail of a video from its frame at 1 second, or the first frame when it is shorter. The Indexer runs `ffprobe` and `ffmpeg` directly, each for at most 60 seconds and without network access, and saves the thumbnail in the same way as a photo's. Videos have no preview and no `details`. Their `taken_at` is the phone's clock when an iPhone recorded it, or else the UTC time in the file, ending with `Z`.
 
 ### Upgrades
 
@@ -134,6 +136,6 @@ The most important integration checks are concurrent claims, selected retry, exp
 
 ## Not decided yet
 
-Choose details when their feature needs them: login/session design, video seeking, UI component library/grid rendering, reading video metadata, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
+Choose details when their feature needs them: login/session design, video seeking, UI component library/grid rendering, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
 
 The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. See [features](features.md) for upcoming work and proposals.

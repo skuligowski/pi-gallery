@@ -12,12 +12,12 @@ from db import connect, data_dir
 
 @dataclass(frozen=True)
 class ProcessedFile:
-    """The version of a file whose thumbnail and preview are ready."""
+    """The version of a file whose images are ready."""
 
     name: str
     size: int
     modified_ns: int
-    taken_at: str | None  # the camera's local time
+    taken_at: str | None  # the camera's local time, or UTC with Z
 
 
 def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None:
@@ -84,8 +84,8 @@ def mark_processed(
     taken_at: str | None,
     details: dict[str, Any],
 ) -> None:
-    """Save the details and mark the thumbnail and preview as made, unless the saved
-    file is a different version. taken_at is the camera's local time."""
+    """Save the details and mark the images as made, unless the saved file is a
+    different version. taken_at is the camera's local time, or UTC with Z."""
     with connect() as connection:
         connection.execute(
             "UPDATE media_files SET processed = 1, taken_at = ?, details = ? "
