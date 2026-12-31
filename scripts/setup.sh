@@ -10,16 +10,6 @@ cd "$(dirname "$0")/.."
 uv sync --locked --project backend
 npm ci --prefix frontend
 
-# The Indexer reads videos with ffmpeg, which includes ffprobe.
-if ! command -v ffmpeg >/dev/null; then
-  if [ -n "${CI:-}" ]; then
-    sudo apt-get update && sudo apt-get install -y ffmpeg
-  else
-    echo "setup: ffmpeg is missing. On a Mac, run: brew install ffmpeg" >&2
-    exit 1
-  fi
-fi
-
 if [ -n "${CI:-}" ]; then
   npx --prefix frontend playwright install --with-deps chromium webkit
 else
