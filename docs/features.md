@@ -25,8 +25,8 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Scan drives for new and changed media | Done | `pi-gallery indexer enqueue` queues a scan of every drive and `indexer run` saves the name, size and modification time of each photo and video. Files deleted from a drive stay in the table. The pages do not use it yet. | [Proposal](proposals/scan-drives.md) · [#28](https://github.com/skuligowski/pi-gallery/pull/28) |
 | Thumbnails for photos | Done | `pi-gallery indexer run` also makes a 400 × 400 WebP thumbnail of every new or changed JPG photo. Photos that failed are tried again by the next scan. | [Proposal](proposals/photo-thumbnails.md) · [#29](https://github.com/skuligowski/pi-gallery/pull/29) |
 | Thumbnail grid | Done | The directory page shows its photos as a grid of thumbnails, three in a row on a phone. Videos and photos without an up-to-date thumbnail show an icon and their name. | [Proposal](proposals/thumbnail-grid.md) · [#30](https://github.com/skuligowski/pi-gallery/pull/30) |
-| Read and save photo details | Done | `pi-gallery indexer run` also saves the date taken, camera, exposure, size and location of every new or changed JPG photo in the database. The pages and the API do not use them yet. | [Proposal](proposals/photo-details.md) · [#33](https://github.com/skuligowski/pi-gallery/pull/33) |
-| Sort by date taken | Planned | — | — |
+| Read and save photo details | Done | `pi-gallery indexer run` also saves the date taken, camera, exposure, size and location of every new or changed JPG photo in the database. Only the date taken is used by the pages and the API. | [Proposal](proposals/photo-details.md) · [#33](https://github.com/skuligowski/pi-gallery/pull/33) |
+| Sort by date taken | Done | The grid and the viewer show the files of a directory by date taken, oldest first. Videos, and photos without a date from the camera or not indexed yet, use the file date. There is no choice of order yet. | [Proposal](proposals/sort-by-date-taken.md) |
 | Video thumbnails | Planned | — | — |
 | Notice deleted media while scanning | Planned | — | — |
 | Start indexing, view progress and retry selected failures | Planned | — | — |
@@ -36,4 +36,4 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Video playback | Planned | — | — |
 | Original downloads | Planned | — | — |
 
-Next proposal to write: **Sort by date taken**. Later product ideas remain in the vision until we decide to work on them.
+Next proposal to write: **Video thumbnails**. Later product ideas remain in the vision until we decide to work on them.

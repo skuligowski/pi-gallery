@@ -11,6 +11,7 @@ import { MediaTile } from '../components/MediaTile/MediaTile';
 import { Page } from '../components/Page/Page';
 import { Unreachable } from '../components/Unreachable';
 import { Viewer } from '../components/Viewer/Viewer';
+import { sortByDateTaken } from '../sortByDateTaken';
 import { sortByName } from '../sortByName';
 import styles from './DirectoryPage.module.less';
 import rows from './rows.module.less';
@@ -41,7 +42,10 @@ export function DirectoryPage(): React.JSX.Element {
     loadDirectory(directoryId);
   }, [directoryId, loadDirectory]);
 
-  const files = useMemo(() => sortByName(directory?.files ?? []), [directory]);
+  const files = useMemo(
+    () => sortByDateTaken(directory?.files ?? []),
+    [directory],
+  );
 
   useEffect(() => {
     if (!openFile && lastFile.current) {

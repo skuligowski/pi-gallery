@@ -1,6 +1,7 @@
 """Read-only routes for walking through the drives."""
 
 import logging
+from datetime import UTC, datetime
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
@@ -10,7 +11,7 @@ from fastapi.responses import FileResponse
 
 import library
 from app.api_model import ApiModel
-from media import preview_path, processed_files, thumbnail_path
+from media import ProcessedFile, preview_path, processed_files, thumbnail_path
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,8 @@ class MediaFile(ApiModel):
     # None: no up-to-date image
     thumbnail_url: str | None
     preview_url: str | None
+    # The camera's local time, without a zone, or else the file date in UTC, with Z.
+    taken_at: str
 
 
 class Directory(ApiModel):
@@ -74,7 +77,11 @@ def get_directory(
         # The cause can contain a path, so it goes only to the log.
         logger.warning("Cannot open directory %r: %s", directory_id, error)
         raise HTTPException(404, "Directory not found") from error
-    processed = processed_files(directory_id)
+    # A file changed since it was processed is not found here.
+    processed = {
+        (file.name, file.size, file.modified_ns): file
+        for file in processed_files(directory_id)
+    }
     return Directory(
         name=directory.name,
         parents=_links(directory.parents),
@@ -83,7 +90,7 @@ def get_directory(
             _media_file(
                 directory_id,
                 file,
-                processed=(file.name, file.size, file.modified_ns) in processed,
+                processed.get((file.name, file.size, file.modified_ns)),
             )
             for file in directory.files
         ],
@@ -131,7 +138,7 @@ def _image(path: FilePath, not_found: str) -> FileResponse:
 
 
 def _media_file(
-    directory_id: str, file: library.MediaFile, *, processed: bool
+    directory_id: str, file: library.MediaFile, processed: ProcessedFile | None
 ) -> MediaFile:
     return MediaFile(
         name=file.name,
@@ -140,7 +147,13 @@ def _media_file(
         if processed
         else None,
         preview_url=_image_url(directory_id, file, "preview") if processed else None,
+        taken_at=(processed and processed.taken_at) or _file_date(file),
     )
+
+
+def _file_date(file: library.MediaFile) -> str:
+    date = datetime.fromtimestamp(file.modified_ns // 10**9, UTC)
+    return date.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _image_url(

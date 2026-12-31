@@ -136,6 +136,10 @@
             ],
             "title": "Previewurl"
           },
+          "takenAt": {
+            "title": "Takenat",
+            "type": "string"
+          },
           "thumbnailUrl": {
             "anyOf": [
               {
@@ -152,7 +156,8 @@
           "name",
           "kind",
           "thumbnailUrl",
-          "previewUrl"
+          "previewUrl",
+          "takenAt"
         ],
         "title": "MediaFile",
         "type": "object"

@@ -3,10 +3,21 @@
 import hashlib
 import json
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from db import connect, data_dir
+
+
+@dataclass(frozen=True)
+class ProcessedFile:
+    """The version of a file whose thumbnail and preview are ready."""
+
+    name: str
+    size: int
+    modified_ns: int
+    taken_at: str | None  # the camera's local time
 
 
 def save_files(directory_id: str, files: Iterable[tuple[str, int, int]]) -> None:
@@ -38,16 +49,14 @@ def unprocessed_names(directory_id: str) -> set[str]:
     return {name for (name,) in rows}
 
 
-def processed_files(directory_id: str) -> set[tuple[str, int, int]]:
-    """Name, size and modification time of each file whose thumbnail and preview
-    are ready."""
+def processed_files(directory_id: str) -> list[ProcessedFile]:
     with connect() as connection:
         rows = connection.execute(
-            "SELECT name, size, modified_ns FROM media_files "
+            "SELECT name, size, modified_ns, taken_at FROM media_files "
             "WHERE directory_id = ? AND processed",
             (directory_id,),
         )
-        return set(rows)
+        return [ProcessedFile(*row) for row in rows]
 
 
 def thumbnail_path(directory_id: str, name: str) -> Path:

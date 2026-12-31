@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from PIL.ExifTags import IFD, Base
 
 import indexer.main
 from app.main import create_app
@@ -84,6 +85,29 @@ def test_a_changed_photo_gets_a_new_address_after_indexing(
     new_url = str(thumbnail_urls(client)["a.jpg"])
     assert new_url != old_url
     assert client.get(new_url).content != old_picture
+
+
+def test_date_taken_comes_from_the_camera_or_else_from_the_file(
+    client: TestClient, drive: Path
+) -> None:
+    exif = Image.Exif()
+    exif.get_ifd(IFD.Exif)[Base.DateTimeOriginal] = "2024:07:12 14:03:22"
+    photo = drive / "camera.jpg"
+    Image.new("RGB", (900, 900)).save(photo, "JPEG", exif=exif)
+    write_photo(drive / "none.jpg")
+    os.utime(drive / "none.jpg", (1720785802, 1720785802))
+    index()
+
+    def dates() -> dict[str, str]:
+        files = client.get(f"/api/directories/{root_id(client)}").json()["files"]
+        return {file["name"]: file["takenAt"] for file in files}
+
+    assert dates() == {
+        "camera.jpg": "2024-07-12T14:03:22",
+        "none.jpg": "2024-07-12T12:03:22Z",
+    }
+    os.utime(photo, (0, 0))  # changed, and not indexed again
+    assert dates()["camera.jpg"] == "1970-01-01T00:00:00Z"
 
 
 def test_names_with_special_characters_get_a_working_address(

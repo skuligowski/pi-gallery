@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -47,6 +48,8 @@ def test_a_nested_directory_is_reached_from_the_drives(
     (summer / "Beach").mkdir(parents=True)
     (summer / "IMG_1.jpg").write_bytes(b"jpg")
     (summer / "clip.mp4").write_bytes(b"mp4")
+    for name in ["IMG_1.jpg", "clip.mp4"]:
+        os.utime(summer / name, (1720785802, 1720785802))
 
     root = open_directory(client, "Sample")
     year = open_directory(client, "Sample", "2024")
@@ -76,12 +79,14 @@ def test_a_nested_directory_is_reached_from_the_drives(
                 "kind": "photo",
                 "thumbnailUrl": None,
                 "previewUrl": None,
+                "takenAt": "2024-07-12T12:03:22Z",
             },
             {
                 "name": "clip.mp4",
                 "kind": "video",
                 "thumbnailUrl": None,
                 "previewUrl": None,
+                "takenAt": "2024-07-12T12:03:22Z",
             },
         ],
     }

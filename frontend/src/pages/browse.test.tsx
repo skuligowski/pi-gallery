@@ -22,8 +22,20 @@ const summer: Directory = {
     { name: '2', directoryId: 'd2' },
   ],
   files: [
-    { name: '1.mp4', kind: 'video', thumbnailUrl: null, previewUrl: null },
-    { name: '0.jpg', kind: 'photo', thumbnailUrl: null, previewUrl: null },
+    {
+      name: '1.mp4',
+      kind: 'video',
+      thumbnailUrl: null,
+      previewUrl: null,
+      takenAt: '2024-07-12T14:03:22',
+    },
+    {
+      name: '0.jpg',
+      kind: 'photo',
+      thumbnailUrl: null,
+      previewUrl: null,
+      takenAt: '2024-07-12T14:03:22',
+    },
   ],
 };
 const empty: Directory = {
@@ -63,6 +75,7 @@ const pathTexts = () =>
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('start page', () => {
@@ -107,24 +120,63 @@ describe('directory page', () => {
     await waitFor(() => expect(document.title).toBe('07 Summer'));
   });
 
+  it('shows files by date taken, oldest first, and by name when it is the same', async () => {
+    vi.stubEnv('TZ', 'Europe/Warsaw');
+    const file = (name: string, takenAt: string): MediaFile => ({
+      ...(summer.files[0] as MediaFile),
+      name,
+      takenAt,
+    });
+    stubApi({
+      '/api/directories/x': {
+        ...empty,
+        files: [
+          file('a.jpg', '2024-07-12T14:05:00'),
+          file('10.jpg', '2024-07-12T14:03:22'),
+          // A file date in UTC: 14:04 in Warsaw.
+          file('b.mp4', '2024-07-12T12:04:00Z'),
+          file('2.jpg', '2024-07-12T14:03:22'),
+          file('z.jpg', '2023-01-01T00:00:00'),
+        ],
+      },
+    });
+    renderAt('/library/x/b.mp4');
+
+    const viewer = within(await screen.findByRole('dialog'));
+    const order = ['z.jpg', '2.jpg', '10.jpg', 'b.mp4', 'a.jpg'];
+    expect(rowTexts().slice(0, order.length)).toEqual(order);
+    fireEvent.click(viewer.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', { name: 'a.jpg' })).toBeTruthy(),
+    );
+  });
+
   it('shows a thumbnail as a picture, and an icon with the name without one', async () => {
     const thumbnailUrl = '/api/directories/x/files/a.jpg/thumbnail?v=1';
     stubApi({
       '/api/directories/x': {
         ...empty,
         files: [
-          { name: 'a.jpg', kind: 'photo', thumbnailUrl, previewUrl: null },
+          {
+            name: 'a.jpg',
+            kind: 'photo',
+            thumbnailUrl,
+            previewUrl: null,
+            takenAt: '2024-07-12T14:03:22',
+          },
           {
             name: 'b.heic',
             kind: 'photo',
             thumbnailUrl: null,
             previewUrl: null,
+            takenAt: '2024-07-12T14:03:22',
           },
           {
             name: 'c.mp4',
             kind: 'video',
             thumbnailUrl: null,
             previewUrl: null,
+            takenAt: '2024-07-12T14:03:22',
           },
         ],
       },
@@ -254,12 +306,14 @@ describe('viewer', () => {
     kind: 'photo',
     thumbnailUrl: image(name, 'thumbnail'),
     previewUrl: image(name, 'preview'),
+    takenAt: '2024-07-12T14:03:22',
   });
   const clip: MediaFile = {
     name: '10.mp4',
     kind: 'video',
     thumbnailUrl: null,
     previewUrl: null,
+    takenAt: '2024-07-12T14:03:22',
   };
   const files = [clip, photo('2.jpg'), photo('1.jpg'), photo('50% #1?.jpg')];
   const open = (address: string) => {
