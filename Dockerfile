@@ -26,9 +26,6 @@ RUN uv sync --locked --no-dev --no-editable
 
 # 3. The image that runs: no uv, no Node, no build tools.
 FROM python:3.14.10-slim-trixie
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg \
-  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /app/.venv ./.venv
 COPY --from=ui /ui/dist ./ui

@@ -91,15 +91,15 @@ A scan lists directories, sizes and modification times without decoding original
 
 ### Thumbnails and preview images
 
-Use Pillow for photos and ffprobe/ffmpeg for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
+Use Pillow for photos and PyAV for videos ([ADR-0006](adr/0006-media-processing.md)). Web serves generated files; it never creates them on demand.
 
-One `photo` task makes both images of a photo: a 400 × 400 thumbnail and an uncropped preview of at most 1600 pixels. The media subprocess writes temporary files next to the final ones, and the Indexer moves each into place in one step. The files are `thumbnails/3f/3fa2….webp` and `previews/3f/3fa2….webp`, named by a hash of the photo's directory ID and file name. New images replace the old ones.
+One `photo` task makes both images of a photo: a 400 × 400 thumbnail and an uncropped preview of at most 1600 pixels. The media subprocess has the lowest priority, so that Web and other services go first, and at most 60 seconds. It writes temporary files next to the final ones, and the Indexer moves each into place in one step. The files are `thumbnails/3f/3fa2….webp` and `previews/3f/3fa2….webp`, named by a hash of the photo's directory ID and file name. New images replace the old ones.
 
 The subprocess also reads the photo's details and prints them as JSON; the Indexer saves them in `media_files`. `taken_at` is the date taken on the camera's clock, without a time zone. The directory API returns it as `takenAt`, or the file date in UTC when it is empty or the file has changed since, and the page sorts the files by it, oldest first. `details` is a JSON text with the size, camera, exposure and location. Location stays in the database: never log it or return it from the API without a decision to show it.
 
 Flush both files and their directory entries before recording them in `media_files`, where `processed` means that both are ready and the details are saved. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo unprocessed, so the next scan queues it again. A scan that finds a changed photo removes its old details.
 
-One `video` task makes the thumbnail of a video from its frame at 1 second, or the first frame when it is shorter. The Indexer runs `ffprobe` and `ffmpeg` directly, each for at most 60 seconds and without network access, and saves the thumbnail in the same way as a photo's. Videos have no preview and no `details`. Their `taken_at` is the phone's clock when an iPhone recorded it, or else the UTC time in the file, ending with `Z`.
+One `video` task makes the thumbnail of a video from its frame at 1 second, or the first frame when it is shorter. It works like the `photo` task: a media subprocess reads the video with PyAV, on one thread and without network access, and the Indexer saves the thumbnail and the date. Videos have no preview and no `details`. Their `taken_at` is the phone's clock when an iPhone recorded it, or else the UTC time in the file, ending with `Z`.
 
 ### Upgrades
 

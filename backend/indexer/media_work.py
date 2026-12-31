@@ -19,10 +19,11 @@ def file_key(directory_id: str, name: str) -> str:
 
 
 def run_tool(command: Sequence[str | Path], source: Path) -> str:
-    """Run a command that reads the source file; return what it printed."""
+    """Run a command that reads the source file; return what it printed. It has the
+    lowest priority, so that Web and other services go first."""
     try:
         result = subprocess.run(
-            command,
+            ["nice", "-n", "19", *command],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -34,7 +35,7 @@ def run_tool(command: Sequence[str | Path], source: Path) -> str:
             f"{source}: took longer than {TIMEOUT_SECONDS} seconds"
         ) from error
     if result.returncode:
-        # The last line names the error, in a Python traceback and in ffmpeg.
+        # The last line of a Python traceback names the error.
         lines = result.stderr.strip().splitlines()
         reason = lines[-1] if lines else f"process ended with {result.returncode}"
         raise MediaFailed(f"{source}: {reason}")

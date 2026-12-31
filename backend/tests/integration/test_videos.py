@@ -1,9 +1,11 @@
 import os
-import subprocess
+import struct
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import av
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -24,10 +26,6 @@ def client(drive: Path) -> Iterator[TestClient]:
         yield client
 
 
-def ffmpeg(*arguments: str | Path) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *arguments], check=True)
-
-
 def write_video(
     path: Path,
     *,
@@ -36,18 +34,35 @@ def write_video(
     tags: dict[str, str] | None = None,
 ) -> Path:
     """A wide video in HD colours, red on the left and blue on the right."""
-    halves = [f"color=0x{bytes(c).hex()}:s=320x360:d={seconds}" for c in (RED, BLUE)]
-    joined = "[0][1]hstack,scale=out_color_matrix=bt709,format=yuv420p"
-    metadata = [
-        part for tag in (tags or {}).items() for part in ("-metadata", "=".join(tag))
-    ]
-    ffmpeg(
-        *["-f", "lavfi", "-i", halves[0], "-f", "lavfi", "-i", halves[1]],
-        *["-filter_complex", joined, "-c:v", codec, "-colorspace", "bt709"],
-        *["-movflags", "use_metadata_tags", *metadata, path],
+    picture = Image.new("RGB", (640, 360), RED)
+    picture.paste(BLUE, (320, 0, 640, 360))
+    frame = av.VideoFrame.from_image(picture).reformat(
+        format="yuv420p", dst_colorspace="ITU709"
     )
+    options = {"movflags": "use_metadata_tags"}
+    with av.open(path, "w", options=options) as container:
+        container.metadata.update(tags or {})
+        stream = container.add_stream(codec, rate=10)
+        assert isinstance(stream, av.VideoStream)
+        context = stream.codec_context
+        context.width, context.height, context.pix_fmt = 640, 360, "yuv420p"
+        context.colorspace = 1  # HD
+        for number in range(int(seconds * 10)):
+            frame.pts = number
+            container.mux(stream.encode(frame))
+        container.mux(stream.encode())
     os.utime(path, (1672628645, 1672628645))
     return path
+
+
+def turn_clockwise(video: Path) -> None:
+    """Say in the file, as phones do, that it must be turned a quarter to view."""
+    data = bytearray(video.read_bytes())
+    matrix = data.index(b"tkhd") + 44
+    data[matrix : matrix + 36] = struct.pack(
+        ">9i", 0, 0x10000, 0, -0x10000, 0, 0, 0, 0, 0x40000000
+    )
+    video.write_bytes(data)
 
 
 def index() -> int:
@@ -109,11 +124,9 @@ def test_a_video_gets_a_square_thumbnail_and_no_preview(
 
 
 def test_rotated_and_very_short_videos_get_an_upright_thumbnail(
-    client: TestClient, drive: Path, tmp_path: Path
+    client: TestClient, drive: Path
 ) -> None:
-    flat = write_video(tmp_path / "flat.mp4", seconds=0.5)
-    # Turned a quarter clockwise to view.
-    ffmpeg("-display_rotation", "-90", "-i", flat, "-c", "copy", drive / "up.mp4")
+    turn_clockwise(write_video(drive / "up.mp4", seconds=0.5))
     assert index() == 0
 
     with Image.open(thumbnail(client, "up.mp4")) as image:
@@ -180,3 +193,13 @@ def test_only_a_changed_video_is_processed_again(drive: Path) -> None:
     os.utime(video, ns=(1, 1))
     assert index() == 0
     assert len(tasks()) == 2
+
+
+def test_tools_run_at_the_lowest_priority() -> None:
+    command = [
+        sys.executable,
+        "-c",
+        "import os; print(os.getpriority(os.PRIO_PROCESS, 0))",
+    ]
+    # 19 on Linux, 20 on a Mac.
+    assert int(indexer.media_work.run_tool(command, Path("a.mp4"))) >= 19
