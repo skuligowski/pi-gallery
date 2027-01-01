@@ -61,19 +61,16 @@
   }
 }
 
-// Two lines, together as high as the button.
+// Two lines, together as high as the button; long numbers may wrap to a third.
 .status {
   flex: 1;
   min-width: 0;
-  height: @height;
+  min-height: @height;
   font-size: 14px;
   line-height: (@height / 2);
 
   p {
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   progress {

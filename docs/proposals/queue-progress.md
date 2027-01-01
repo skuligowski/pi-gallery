@@ -29,7 +29,7 @@ Under the drives there is one small box: two lines of status on the left, as hig
 4. The status is loaded when the page opens and after the button is pressed. While there is work, it is loaded again every 2 seconds.
 5. When loading it again fails, the last numbers stay and the page keeps trying.
 6. The button can be pressed at any time. When the request fails, the status says "Could not start the update. Try again."
-7. The box keeps its height in every state, so nothing on the page moves.
+7. The box has the same height in every state. Only when the numbers do not fit on one line, they wrap and the box grows.
 
 **How tasks are counted**
 
@@ -64,7 +64,6 @@ These parts wait for later proposals:
 
 - In a browser test, a user presses **Update library** and sees "Queue empty" and the done number when the Indexer has finished, without reloading the page.
 - The page shows both states from the table above, and stops asking for the status when there is no work.
-- On a phone 375 pixels wide, large numbers fit on one line beside the icon button.
 - When one status request fails, the last numbers stay and the next answer replaces them.
 - A photo that fails in two updates counts as one failure. When it then works, the failures go to zero.
 - Starting an update with an empty queue resets the done number. Starting it again during the work does not.
