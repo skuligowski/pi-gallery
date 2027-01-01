@@ -24,6 +24,8 @@ test('large numbers fit on one line on a phone, as high as the button', async ({
     }),
   );
   await page.goto('/');
+  // Close to the fonts of phones; the default font of a CI machine is wider.
+  await page.addStyleTag({ content: '* { font-family: Arial !important }' });
   const line = page.getByText('10,200 done · 14,982 waiting · 12 failed');
   await expect(line).toBeVisible();
   expect(await line.evaluate((p) => p.scrollWidth <= p.clientWidth)).toBe(true);
