@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderAt } from '../testing/renderAt';
 
@@ -31,4 +31,30 @@ describe('health-check', () => {
       expect(screen.queryByText(/version/i)).toBeNull();
     },
   );
+});
+
+describe('start indexing', () => {
+  it('shows a failed request and lets the user try again', async () => {
+    const answers = [500, 202];
+    const request = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        url === '/api/indexing' && init?.method === 'POST'
+          ? new Response(null, { status: answers.shift() })
+          : new Response('[]'),
+      ),
+    );
+    vi.stubGlobal('fetch', request);
+    renderAt('/');
+
+    const button = await screen.findByRole('button', {
+      name: 'Start indexing',
+    });
+    fireEvent.click(button);
+    await screen.findByText('Could not request indexing. Try again.');
+    fireEvent.click(button);
+
+    await screen.findByText(/^Indexing requested\./);
+    expect(screen.queryByText(/^Could not request/)).toBeNull();
+    expect(answers).toEqual([]);
+  });
 });

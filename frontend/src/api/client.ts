@@ -40,10 +40,23 @@ export function getDirectory(
   );
 }
 
+/** Asks for a scan of every drive; does not wait for it. */
+export function requestIndexing(options?: CallApiOptions): Promise<void> {
+  return callApi('/api/indexing', options, 'POST');
+}
+
 /** Throws only `BusinessError` and `SystemError`. */
-async function callApi<T>(url: string, options?: CallApiOptions): Promise<T> {
+async function callApi<T>(
+  url: string,
+  options?: CallApiOptions,
+  method = 'GET',
+): Promise<T> {
   try {
-    const response = await fetch(url, { signal: options?.signal });
+    const response = await fetch(url, { method, signal: options?.signal });
+    if (response.status === 202) {
+      // Accepted work has no answer to read.
+      return undefined as T;
+    }
     if (response.ok) {
       return (await response.json()) as T;
     }
