@@ -4,8 +4,8 @@ import { type Drive, getDrives } from '../api/client';
 import { useLoader } from '../api/useLoader';
 import { BackendStatus } from '../components/BackendStatus/BackendStatus';
 import { Page } from '../components/Page/Page';
-import { StartIndexing } from '../components/StartIndexing/StartIndexing';
 import { Unreachable } from '../components/Unreachable';
+import { UpdateLibrary } from '../components/UpdateLibrary/UpdateLibrary';
 import { sortByName } from '../sortByName';
 import type { DirectoryPath } from './DirectoryPage';
 import styles from './rows.module.less';
@@ -23,7 +23,7 @@ export function StartPage(): React.JSX.Element {
       {!drives && !error && <p>Loading…</p>}
       {error && <Unreachable onRetry={loadDrives} />}
       {drives && <DriveList drives={drives} />}
-      {drives && <StartIndexing />}
+      {drives && <UpdateLibrary />}
       {/* The key checks the connection again on every retry. */}
       <BackendStatus key={error ? 'failed' : 'ok'} />
     </Page>

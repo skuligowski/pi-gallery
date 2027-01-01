@@ -143,7 +143,7 @@ def test_an_unavailable_drive_fails_alone_and_keeps_its_files(
     write(drive / "b.jpg")
     assert scan() == 1
 
-    assert tasks()[2:] == [
+    assert tasks() == [
         ("usb", "failed", "Drive usb is unavailable"),
         ("sample", "done", None),
     ]

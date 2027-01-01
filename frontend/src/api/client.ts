@@ -4,6 +4,7 @@ export type Health = components['schemas']['Health'];
 export type Drive = components['schemas']['Drive'];
 export type Directory = components['schemas']['Directory'];
 export type MediaFile = components['schemas']['MediaFile'];
+export type IndexingStatus = components['schemas']['IndexingStatus'];
 
 export interface CallApiOptions {
   signal?: AbortSignal;
@@ -38,6 +39,10 @@ export function getDirectory(
     `/api/directories/${encodeURIComponent(directoryId)}`,
     options,
   );
+}
+
+export function getIndexing(options?: CallApiOptions): Promise<IndexingStatus> {
+  return callApi('/api/indexing', options);
 }
 
 /** Asks for a scan of every drive; does not wait for it. */

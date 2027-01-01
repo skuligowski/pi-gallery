@@ -31,8 +31,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The thumbnails are made before the tests start.
-      command: `${piGallery} indexer enqueue && ${piGallery} indexer run && exec ${piGallery} web`,
+      // The thumbnails are made before the tests start; then the Indexer waits for
+      // work next to Web.
+      command: `${piGallery} indexer enqueue && ${piGallery} indexer run && { ${piGallery} indexer run --watch & exec ${piGallery} web; }`,
       env: {
         PI_GALLERY_HOST: '127.0.0.1',
         PI_GALLERY_PORT: '18000',

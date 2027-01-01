@@ -116,7 +116,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Indexing */
+        get: operations["get_indexing_api_indexing_get"];
         put?: never;
         /**
          * Request Indexing
@@ -176,6 +177,20 @@ export interface components {
          * @enum {string}
          */
         HealthStatus: "ok";
+        /**
+         * IndexingStatus
+         * @description How many tasks are in each state; the scan of a drive is a task too.
+         */
+        IndexingStatus: {
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Running */
+            running: number;
+            /** Waiting */
+            waiting: number;
+        };
         /** MediaFile */
         MediaFile: {
             kind: components["schemas"]["MediaKind"];
@@ -410,6 +425,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    get_indexing_api_indexing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexingStatus"];
                 };
             };
         };

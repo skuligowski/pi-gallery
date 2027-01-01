@@ -5,13 +5,17 @@ import pytest
 
 from db import connect, initialize
 from taskqueue import (
+    Counts,
     ExecutionLost,
     RetryRefused,
     add,
+    add_all,
+    counts,
     extend,
     fail,
     finish,
     retry,
+    start,
     take,
 )
 
@@ -54,20 +58,23 @@ def test_only_the_requested_types_are_taken() -> None:
     assert task is not None and task.id == photo
 
 
-def test_the_same_work_is_queued_once_until_it_ends() -> None:
+def test_the_same_work_is_one_task_that_can_be_done_again() -> None:
     first = add("scan", "photos")
     assert add("scan", "photos") == first
     task = take(["scan"], 60)
     assert task is not None
     assert add("scan", "photos") == first
 
+    assert state(first) == ("running", None)
+
     finish(task)
-    second = add("scan", "photos")
-    assert second != first
+    assert add("scan", "photos") == first
+    assert state(first) == ("waiting", None)
     task = take(["scan"], 60)
     assert task is not None
     fail(task, "broken")
-    assert add("scan", "photos") not in (first, second)
+    assert add("scan", "photos") == first
+    assert state(first) == ("waiting", None)
 
 
 def test_a_failed_task_keeps_its_reason_and_waits_for_a_retry() -> None:
@@ -85,7 +92,7 @@ def test_a_failed_task_keeps_its_reason_and_waits_for_a_retry() -> None:
     assert again is not None and again.id == task_id
 
 
-def test_retry_is_refused_unless_the_task_failed_and_is_not_queued_again() -> None:
+def test_retry_is_refused_unless_the_task_failed() -> None:
     task_id = add("scan", "photos")
     with pytest.raises(RetryRefused):
         retry(task_id)
@@ -93,12 +100,10 @@ def test_retry_is_refused_unless_the_task_failed_and_is_not_queued_again() -> No
     assert task is not None
     with pytest.raises(RetryRefused):
         retry(task_id)
-    fail(task, "broken")
-
-    add("scan", "photos")
+    finish(task)
     with pytest.raises(RetryRefused):
         retry(task_id)
-    assert state(task_id) == ("failed", "broken")
+    assert state(task_id) == ("done", None)
 
 
 def test_a_task_whose_time_ran_out_is_lost_to_its_old_attempt() -> None:
@@ -137,10 +142,64 @@ def test_extending_sets_a_new_time_limit_until_the_task_is_lost() -> None:
 
 def test_adding_the_work_of_a_dead_task_queues_it_again() -> None:
     dead = add("scan", "photos")
-    assert take(["scan"], 0) is not None
+    old = take(["scan"], 0)
+    assert old is not None
 
-    assert add("scan", "photos") != dead
-    assert state(dead) == ("failed", "execution lost")
+    assert add("scan", "photos") == dead
+    assert state(dead) == ("waiting", None)
+    with pytest.raises(ExecutionLost):
+        finish(old)
+
+
+def test_each_piece_of_work_counts_once_in_its_latest_state() -> None:
+    add_all("photo", ["a", "b"])
+    for _ in range(2):
+        add_all("photo", ["a", "b"])
+        while task := take(["photo"], 60):
+            fail(task, "broken")
+    assert counts() == Counts(failed=2)
+
+    add_all("photo", ["a", "b", "c"])
+    task = take(["photo"], 60)
+    assert task is not None
+    finish(task)
+    assert take(["photo"], 60) is not None
+    assert counts() == Counts(waiting=1, running=1, done=1)
+
+
+def test_a_dead_task_counts_as_failed_without_being_changed() -> None:
+    task_id = add("scan", "photos")
+    assert take(["scan"], 0) is not None
+    assert counts() == Counts(failed=1)
+    assert state(task_id) == ("running", None)
+
+
+def test_starting_forgets_done_tasks_only_when_no_work_is_left() -> None:
+    add_all("photo", ["good", "broken", "last"])
+    task = take(["photo"], 60)
+    assert task is not None
+    finish(task)
+    task = take(["photo"], 60)
+    assert task is not None
+    fail(task, "broken")
+
+    start("scan", ["photos"])
+    assert counts() == Counts(waiting=2, done=1, failed=1)
+    task = take(["photo"], 60)
+    assert task is not None
+    scan = take(["scan"], 60)
+    assert scan is not None
+    finish(scan)
+    start("scan", ["photos"])  # the last photo is still running
+    assert counts() == Counts(waiting=1, running=1, done=1, failed=1)
+
+    finish(task)
+    scan = take(["scan"], 60)
+    assert scan is not None
+    finish(scan)
+    assert counts() == Counts(done=3, failed=1)
+    start("scan", ["photos"])
+    assert counts() == Counts(waiting=1, failed=1)
 
 
 def test_tasks_survive_a_restart() -> None:

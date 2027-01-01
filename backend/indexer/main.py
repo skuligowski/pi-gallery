@@ -17,8 +17,9 @@ WATCH_SECONDS = 2
 
 def enqueue() -> None:
     _start()
-    for drive_id, task_id in enqueue_scans().items():
-        print(f"scan {drive_id}: queued as task {task_id}")
+    enqueue_scans()
+    for drive in drives():
+        print(f"scan {drive.id}: queued")
 
 
 def run(*, watch: bool = False) -> None:

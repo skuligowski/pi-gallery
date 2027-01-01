@@ -138,8 +138,9 @@ def test_only_new_and_changed_photos_get_a_new_thumbnail(drive: Path) -> None:
     write_photo(drive / "same.jpg")
     changed = write_photo(drive / "changed.jpg")
     assert index() == 0
-    assert index() == 0
     assert len(tasks()) == 2
+    assert index() == 0
+    assert tasks() == []
     old = thumbnail("changed.jpg").read_bytes()
     old_preview = preview("changed.jpg").read_bytes()
 
@@ -147,7 +148,7 @@ def test_only_new_and_changed_photos_get_a_new_thumbnail(drive: Path) -> None:
     os.utime(changed, ns=(1, 1))
     assert index() == 0
 
-    assert tasks()[2:] == [("changed.jpg", "done", None)]
+    assert tasks() == [("changed.jpg", "done", None)]
     assert thumbnail("changed.jpg").read_bytes() != old
     assert preview("changed.jpg").read_bytes() != old_preview
 
@@ -171,7 +172,9 @@ def test_a_damaged_photo_fails_alone_and_is_tried_again_by_the_next_scan(
     (drive / "cut.jpg").write_bytes(good)
     (drive / "text.jpg").unlink()
     assert index() == 0
-    assert tasks()[3:] == [("cut.jpg", "done", None)]
+    found = {name: (state, reason) for name, state, reason in tasks()}
+    assert found.pop("text.jpg")[0] == "failed"  # deleted, so not tried again
+    assert found == {"cut.jpg": ("done", None)}
 
 
 def test_a_failed_photo_is_tried_again_even_when_unchanged(
@@ -188,7 +191,7 @@ def test_a_failed_photo_is_tried_again_even_when_unchanged(
 
     monkeypatch.setattr(indexer.media_work, "TIMEOUT_SECONDS", 60)
     assert index() == 0
-    assert tasks()[1:] == [("slow.jpg", "done", None)]
+    assert tasks() == [("slow.jpg", "done", None)]
 
 
 def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
@@ -203,9 +206,9 @@ def test_a_photo_changed_after_the_scan_is_done_again(drive: Path) -> None:
         patch.setattr(indexer.main, "scan_drive", change_after_scan)
         assert index() == 0
     assert index() == 0
-    assert len(tasks()) == 2
+    assert tasks() == [("a.jpg", "done", None)]
     assert index() == 0
-    assert len(tasks()) == 2
+    assert tasks() == []
 
 
 def test_other_photo_formats_get_no_task(drive: Path) -> None:

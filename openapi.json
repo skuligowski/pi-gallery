@@ -116,6 +116,35 @@
         "title": "HealthStatus",
         "type": "string"
       },
+      "IndexingStatus": {
+        "description": "How many tasks are in each state; the scan of a drive is a task too.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "IndexingStatus",
+        "type": "object"
+      },
       "MediaFile": {
         "properties": {
           "kind": {
@@ -439,6 +468,22 @@
       }
     },
     "/api/indexing": {
+      "get": {
+        "operationId": "get_indexing_api_indexing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexingStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Indexing"
+      },
       "post": {
         "description": "Queue a scan of every drive. The Indexer does the work when it runs.",
         "operationId": "request_indexing_api_indexing_post",

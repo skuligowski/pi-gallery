@@ -123,11 +123,8 @@ def _create_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         "CREATE TABLE queue_tasks "
         "(id INTEGER PRIMARY KEY, type TEXT NOT NULL, key TEXT NOT NULL, "
-        "state TEXT NOT NULL, attempt TEXT, expires_at REAL, reason TEXT)"
-    )
-    connection.execute(
-        "CREATE UNIQUE INDEX queue_tasks_active ON queue_tasks (type, key) "
-        "WHERE state IN ('waiting', 'running')"
+        "state TEXT NOT NULL, attempt TEXT, expires_at REAL, reason TEXT, "
+        "UNIQUE (type, key))"
     )
     # media_files: every photo and video the Indexer found; only media uses it.
     connection.execute(

@@ -20,29 +20,39 @@ class Task:
     attempt: str
 
 
+@dataclass(frozen=True)
+class Counts:
+    """How many tasks are in each state."""
+
+    waiting: int = 0
+    running: int = 0
+    done: int = 0
+    failed: int = 0
+
+
 class ExecutionLost(Exception):
     """The caller no longer holds the task: its time ran out."""
 
 
 class RetryRefused(Exception):
-    """The task is not failed, or the same work is already queued again."""
+    """The task is not failed."""
+
+
+# One task per type and key: finished work is queued again as the same task.
+_ADD = (
+    "INSERT INTO queue_tasks (type, key, state) VALUES (?, ?, 'waiting') "
+    "ON CONFLICT (type, key) DO UPDATE SET state = 'waiting', reason = NULL "
+    "WHERE state IN ('done', 'failed')"
+)
 
 
 def add(task_type: str, key: str) -> int:
-    """Queue a task and return its ID, or the ID of the same waiting or running one."""
+    """Queue a task, unless it is already waiting or running; return its ID."""
     with _transaction() as connection:
         _fail_expired(connection)
-        existing = connection.execute(
-            "SELECT id FROM queue_tasks "
-            "WHERE type = ? AND key = ? AND state IN ('waiting', 'running')",
-            (task_type, key),
-        ).fetchone()
-        if existing:
-            return existing[0]
+        connection.execute(_ADD, (task_type, key))
         return connection.execute(
-            "INSERT INTO queue_tasks (type, key, state) VALUES (?, ?, 'waiting') "
-            "RETURNING id",
-            (task_type, key),
+            "SELECT id FROM queue_tasks WHERE type = ? AND key = ?", (task_type, key)
         ).fetchone()[0]
 
 
@@ -53,11 +63,31 @@ def add_all(task_type: str, keys: Iterable[str]) -> None:
         return
     with _transaction() as connection:
         _fail_expired(connection)
-        connection.executemany(
-            "INSERT INTO queue_tasks (type, key, state) VALUES (?, ?, 'waiting') "
-            "ON CONFLICT DO NOTHING",
-            rows,
+        connection.executemany(_ADD, rows)
+
+
+def start(task_type: str, keys: Iterable[str]) -> None:
+    """Queue tasks like add_all. If no work was left, the done tasks are removed
+    first, so that counting starts again."""
+    with _transaction() as connection:
+        _fail_expired(connection)
+        connection.execute(
+            "DELETE FROM queue_tasks WHERE state = 'done' AND NOT EXISTS "
+            "(SELECT 1 FROM queue_tasks WHERE state IN ('waiting', 'running'))"
         )
+        connection.executemany(_ADD, [(task_type, key) for key in keys])
+
+
+def counts() -> Counts:
+    """Count the tasks without changing any."""
+    with connect() as connection:
+        rows = connection.execute(
+            # A task whose time ran out is marked failed only by the next write.
+            "SELECT CASE WHEN state = 'running' AND expires_at <= ? THEN 'failed' "
+            "ELSE state END AS current, COUNT(*) FROM queue_tasks GROUP BY current",
+            (time.time(),),
+        ).fetchall()
+    return Counts(**dict(rows))
 
 
 def take(task_types: Collection[str], hold_seconds: float) -> Task | None:
@@ -93,16 +123,11 @@ def fail(task: Task, reason: str) -> None:
 def retry(task_id: int) -> None:
     """Put a failed task back to waiting; raise RetryRefused when not possible."""
     with _transaction() as connection:
-        try:
-            changed = connection.execute(
-                "UPDATE queue_tasks SET state = 'waiting', reason = NULL "
-                "WHERE id = ? AND state = 'failed'",
-                (task_id,),
-            ).rowcount
-        except sqlite3.IntegrityError as error:
-            raise RetryRefused(
-                f"The work of task {task_id} is already queued again"
-            ) from error
+        changed = connection.execute(
+            "UPDATE queue_tasks SET state = 'waiting', reason = NULL "
+            "WHERE id = ? AND state = 'failed'",
+            (task_id,),
+        ).rowcount
         if not changed:
             raise RetryRefused(f"Task {task_id} is not failed")
 
