@@ -437,6 +437,18 @@
         },
         "summary": "Get Health"
       }
+    },
+    "/api/indexing": {
+      "post": {
+        "description": "Queue a scan of every drive. The Indexer does the work when it runs.",
+        "operationId": "request_indexing_api_indexing_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Request Indexing"
+      }
     }
   }
 }

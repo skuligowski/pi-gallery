@@ -8,6 +8,7 @@ from app.access import require_caller
 from app.browse import router as browse_router
 from app.health import APP_VERSION
 from app.health import router as health_router
+from app.indexing import router as indexing_router
 from app.ui import UiFiles, UiMount
 from db import initialize
 from library import drives
@@ -38,6 +39,7 @@ def create_app(
     # Every other route goes through the access check.
     protected = APIRouter(dependencies=[Depends(require_caller)])
     protected.include_router(browse_router)
+    protected.include_router(indexing_router)
     for router in extra_protected_routers:
         protected.include_router(router)
     app.include_router(protected)

@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes their thumbnails and previews and saves their details. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes their thumbnails and previews and saves their details. The start page has a button that requests indexing. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -113,7 +113,7 @@ Rebuild derived metadata and images through the queue while browsing remains usa
 
 ## Deployment
 
-Web runs with `pi-gallery web` or `scripts/dev-be.sh`. `indexer enqueue` and `indexer run` work today; the other Indexer commands below remain planned. `enqueue` adds one scan task per drive. In development, `scripts/dev-indexer.sh enqueue` and `scripts/dev-indexer.sh run` use it on the same `.dev-data` as Web, and `scripts/dev-ui.sh` runs Vite.
+Web runs with `pi-gallery web` or `scripts/dev-be.sh`. `indexer enqueue`, `indexer run` and `indexer run --watch` work today; the other Indexer commands below remain planned. `enqueue` adds one scan task per drive, as `POST /api/indexing` does for the button on the start page. In development, `scripts/dev-indexer.sh enqueue` and `scripts/dev-indexer.sh run` use it on the same `.dev-data` as Web, and `scripts/dev-ui.sh` runs Vite.
 
 | Command | Purpose |
 | --- | --- |
@@ -121,14 +121,14 @@ Web runs with `pi-gallery web` or `scripts/dev-be.sh`. `indexer enqueue` and `in
 | `pi-gallery indexer enqueue` | Queue a scan of every drive; add nothing for a scan already waiting or running |
 | `pi-gallery indexer run` | Process claimable work, then exit |
 | `pi-gallery indexer run --once` | Process at most one task |
-| `pi-gallery indexer run --watch` | Keep polling, sleeping between empty checks |
+| `pi-gallery indexer run --watch` | Keep polling, sleeping 2 seconds between empty checks; SIGTERM and Ctrl+C stop it |
 | `pi-gallery indexer retry <task-id> ...` | Retry selected failed tasks |
 
 `--once` and `--watch` cannot be combined. No claimable tasks does not mean the whole run is finished: another instance may still be scanning.
 
 The image defaults to `web`. Compose runs Web on port 8000 and Indexer in watch mode. Use `init: true`, independent restart policies and measured service resource limits. Only Web has the HTTP health check. Add no dependency between services, Indexer port, fixed Indexer container name or Docker socket.
 
-Use `docker compose up -d`, `up -d web`, `stop indexer` and `up -d --scale indexer=2`. An Indexer service entrypoint ending in `pi-gallery indexer` allows `docker compose run --rm indexer run` for one-off work. Add the service only when real scan handling exists.
+Use `docker compose up -d`, `up -d web`, `stop indexer` and `up -d --scale indexer=2`. An Indexer service entrypoint ending in `pi-gallery indexer` allows `docker compose run --rm indexer run` for one-off work.
 
 On macOS, run backend commands with `uv run` from `backend/` and Vite with `npm run dev` from `frontend/`. Keep Web reload and independent Indexer debugging. Settings: `PI_GALLERY_HOST`, `PI_GALLERY_PORT`, `PI_GALLERY_RELOAD`, `PI_GALLERY_UI_DIR`, `PI_GALLERY_DATA_DIR` and `PI_GALLERY_DRIVES` (a JSON list of drives with `id`, `name` and `path`). Development uses `sample-library/` as its drive. Use environment settings, with non-secret development values in scripts/tasks. No `INDEXER_WORKERS` setting: Compose controls the instance count.
 

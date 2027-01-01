@@ -8,7 +8,10 @@ def main() -> None:
     indexer = commands.add_parser("indexer", help="find the media on the drives")
     actions = indexer.add_subparsers(dest="action", required=True)
     actions.add_parser("enqueue", help="queue a scan of every drive")
-    actions.add_parser("run", help="do the queued work, then exit")
+    run = actions.add_parser("run", help="do the queued work, then exit")
+    run.add_argument(
+        "--watch", action="store_true", help="keep waiting for new work instead"
+    )
     args = parser.parse_args()
 
     if args.command == "web":
@@ -22,7 +25,7 @@ def main() -> None:
     else:
         from indexer.main import run as run_indexer
 
-        run_indexer()
+        run_indexer(watch=args.watch)
 
 
 if __name__ == "__main__":

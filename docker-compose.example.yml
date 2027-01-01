@@ -5,10 +5,10 @@ services:
     image: pi-gallery
     init: true
     command: ["web"]
-    environment:
+    environment: &environment
       PI_GALLERY_DATA_DIR: /app/data
       PI_GALLERY_DRIVES: '[{"id": "photos", "name": "Photos", "path": "/drives/photos"}]'
-    volumes:
+    volumes: &volumes
       - app-data:/app/data
       # Replace ./sample-library/sample with your photo folder. Drives are read-only.
       - ./sample-library/sample:/drives/photos:ro
@@ -19,6 +19,15 @@ services:
       interval: 30s
       start_period: 30s
       start_interval: 2s
+
+  # Finds new photos and videos and makes their thumbnails.
+  indexer:
+    image: pi-gallery
+    init: true
+    command: ["indexer", "run", "--watch"]
+    environment: *environment
+    volumes: *volumes
+    restart: unless-stopped
 
 volumes:
   app-data:
