@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes their thumbnails and previews and saves their details. The start page has a button that requests indexing. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes their thumbnails and previews and saves their details. The start page has a button that requests indexing and shows its progress. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -32,7 +32,7 @@ One Docker image contains both applications. Compose starts separate services, w
 | `indexer/runs.py` | Shared enqueue/retry operations used by Web and CLI; no processing imports |
 | `library` | Drives, safe file lookup, directory IDs and the directory table |
 | `media` | Indexed file information and metadata |
-| `taskqueue` | Task/batch tables, claiming, states, ownership and progress |
+| `taskqueue` | Task table, claiming, states, ownership and progress |
 | `db` | Connections, initialization and format version |
 | `frontend` | React UI using the generated HTTP API types |
 
@@ -56,7 +56,7 @@ Starting runs and retrying tasks require admin access from M2. Web and CLI share
 
 ## Data and storage
 
-Use one local SQLite database, with separate tables for settings, directories, media, batches and tasks. `settings` holds one plain value per key; the installation secret is its first, read-only key. Share the whole database directory, including WAL/SHM files. Keep connections separate, enable foreign keys and use short writes. Database settings and initialization rules are in [ADR-0004](adr/0004-sqlite.md).
+Use one local SQLite database, with separate tables for settings, directories, media and tasks. `settings` holds one plain value per key; the installation secret is its first, read-only key. Share the whole database directory, including WAL/SHM files. Keep connections separate, enable foreign keys and use short writes. Database settings and initialization rules are in [ADR-0004](adr/0004-sqlite.md).
 
 Browsing reads the drives live and combines the listing with indexed metadata. It works before indexing; new media uses a placeholder. An unavailable drive is shown as unavailable, not empty. Skip it during indexing and delete none of its records or generated files.
 
@@ -74,7 +74,7 @@ Create the installation secret once, safely even with concurrent startup. Keep i
 
 ### Indexer queue
 
-An indexing run is a stored batch, not a process lifetime. One process may handle many runs. Starting a run queues a scan; it never starts a process. Concurrent start requests atomically return the existing unfinished run.
+An indexing run lasts until the queue is empty, which means no task is waiting or running. It is not a process lifetime: one process may handle many runs. Starting a run queues a scan of every drive; it never starts a process. Starting from an empty queue removes the done tasks in the same transaction, so the counts begin again. Starting during a run resets nothing.
 
 ```text
 waiting --> running --> done
@@ -83,9 +83,9 @@ waiting --> running --> done
 failed --selected manual retry--> waiting
 ```
 
-`waiting` means queued, with no assigned process. Failures, timeouts and interruptions become failed. Retry only selected failed tasks in their original batch; never reset running or completed work. A retry cannot reopen an older run while another run is unfinished.
+`waiting` means queued, with no assigned process. Failures, timeouts and interruptions become failed. Retry only selected failed tasks; never reset running work.
 
-The queue keeps progress and failure reasons. A batch is finished when none of its tasks are waiting or running, even if some failed. Totals may grow during scanning. [ADR-0005](adr/0005-task-queue.md) defines batches and duplicates; [ADR-0002](adr/0002-web-and-indexer.md) explains expiring claims, attempt IDs and failure handling.
+The queue keeps one task for each type and key, with its latest state and failure reason. `GET /api/indexing` counts the tasks by state, and the start page asks for it every 2 seconds while there is work. Totals may grow during scanning. [ADR-0005](adr/0005-task-queue.md) defines these rules; [ADR-0002](adr/0002-web-and-indexer.md) explains expiring claims, attempt IDs and failure handling.
 
 A scan lists directories, sizes and modification times without decoding originals. It records discoveries and queues media work in the same short transaction. Commit incrementally, checking ownership each time. Delete missing entries and generated files only after successful traversal, excluding unavailable drives. Interrupted scans and I/O errors authorize no deletions. A scan queues every JPG photo and every video whose current version is not processed, including those that failed before, so starting a new scan is the way to retry them.
 

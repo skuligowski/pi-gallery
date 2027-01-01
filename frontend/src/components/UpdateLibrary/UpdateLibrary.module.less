@@ -1,0 +1,107 @@
+@import '../../styles/variables.less';
+
+@height: 40px;
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid @color-border;
+  border-radius: 12px;
+  background: #fff;
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: @height;
+    height: @height;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: @color-accent;
+    color: #fff;
+    font: 600 14px @font-family;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  // A phone has room only for the icon.
+  button span {
+    display: none;
+  }
+
+  svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (min-width: 600px) {
+    button {
+      width: auto;
+      padding: 0 14px;
+    }
+
+    button span {
+      display: inline;
+    }
+
+    svg {
+      display: none;
+    }
+  }
+}
+
+// Two lines, together as high as the button; long numbers may wrap to a third.
+.status {
+  flex: 1;
+  min-width: 0;
+  min-height: @height;
+  font-size: 14px;
+  line-height: (@height / 2);
+
+  p {
+    margin: 0;
+  }
+
+  progress {
+    display: block;
+    width: 100%;
+    height: 6px;
+    margin-top: 7px;
+    overflow: hidden;
+    appearance: none;
+    border: 0;
+    border-radius: 3px;
+    background: @color-border;
+
+    &::-webkit-progress-bar {
+      background: @color-border;
+    }
+
+    &::-webkit-progress-value {
+      background: @color-accent;
+    }
+
+    &::-moz-progress-bar {
+      background: @color-accent;
+    }
+  }
+}
+
+.result {
+  color: @color-muted;
+}
+
+.failed {
+  color: @color-error;
+}

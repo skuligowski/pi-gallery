@@ -185,7 +185,7 @@ def test_a_damaged_video_fails_alone_and_is_tried_again(
 
     (drive / "cut.mp4").write_bytes(good)
     assert index() == 0
-    assert tasks()[2:] == [("cut.mp4", "done", None)]
+    assert tasks() == [("cut.mp4", "done", None)]
 
 
 def test_a_video_that_takes_too_long_fails(
@@ -201,12 +201,13 @@ def test_a_video_that_takes_too_long_fails(
 def test_only_a_changed_video_is_processed_again(drive: Path) -> None:
     video = write_video(drive / "a.mp4")
     assert index() == 0
-    assert index() == 0
     assert len(tasks()) == 1
+    assert index() == 0
+    assert tasks() == []
 
     os.utime(video, ns=(1, 1))
     assert index() == 0
-    assert len(tasks()) == 2
+    assert tasks() == [("a.mp4", "done", None)]
 
 
 def test_tools_run_at_the_lowest_priority() -> None:
