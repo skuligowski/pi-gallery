@@ -33,7 +33,7 @@ The proposals for delivered features consolidate earlier changes and describe th
 | Full-screen photo viewer | Done | Tapping a square opens the file over the grid, and swiping, arrow keys or buttons show the next one. Photos are shown as an uncropped preview of at most 1600 pixels, which the Indexer makes with the thumbnail. Each file has its own address. Files without a preview show an icon and their name. | [Proposal](proposals/photo-viewer.md) · [#31](https://github.com/skuligowski/pi-gallery/pull/31) |
 | Family/admin login and media authorization | Planned | No login, roles or media authorization yet. | — |
 | Photo info in the viewer | Planned | — | — |
-| Video playback | Done | A video opens in the viewer as its full, uncropped picture with a play button. Tapping it plays the original file with the browser's own controls. Moving to another file stops it. Nothing is converted: a browser that cannot play the format says so, and slow connections may have to wait. | [Proposal](proposals/video-playback.md) |
+| Video playback | Done | A video opens in the viewer as its full, uncropped picture with a play button. Tapping it plays the original file with the browser's own controls. Moving to another file stops it. Nothing is converted: a browser that cannot play the format says so, and slow connections may have to wait. | [Proposal](proposals/video-playback.md) · [#37](https://github.com/skuligowski/pi-gallery/pull/37) |
 | Original downloads | Planned | — | — |
 
 Next proposal to write: **Original downloads**. Later product ideas remain in the vision until we decide to work on them.
