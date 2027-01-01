@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/directories/{directoryId}/files/{name}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Original
+         * @description The file as it is on the drive, or the part named in the Range header.
+         */
+        get: operations["get_original_api_directories__directoryId__files__name__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/directories/{directoryId}/files/{name}/preview": {
         parameters: {
             query?: never;
@@ -141,6 +161,8 @@ export interface components {
             kind: components["schemas"]["MediaKind"];
             /** Name */
             name: string;
+            /** Originalurl */
+            originalUrl: string;
             /** Previewurl */
             previewUrl: string | null;
             /** Takenat */
@@ -181,6 +203,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Directory"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_original_api_directories__directoryId__files__name__original_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                directoryId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description The requested part of the file */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

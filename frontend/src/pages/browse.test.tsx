@@ -27,6 +27,7 @@ const summer: Directory = {
       kind: 'video',
       thumbnailUrl: null,
       previewUrl: null,
+      originalUrl: '',
       takenAt: '2024-07-12T14:03:22',
     },
     {
@@ -34,6 +35,7 @@ const summer: Directory = {
       kind: 'photo',
       thumbnailUrl: null,
       previewUrl: null,
+      originalUrl: '',
       takenAt: '2024-07-12T14:03:22',
     },
   ],
@@ -162,6 +164,7 @@ describe('directory page', () => {
             kind: 'photo',
             thumbnailUrl,
             previewUrl: null,
+            originalUrl: '',
             takenAt: '2024-07-12T14:03:22',
           },
           {
@@ -169,6 +172,7 @@ describe('directory page', () => {
             kind: 'photo',
             thumbnailUrl: null,
             previewUrl: null,
+            originalUrl: '',
             takenAt: '2024-07-12T14:03:22',
           },
           {
@@ -176,6 +180,7 @@ describe('directory page', () => {
             kind: 'video',
             thumbnailUrl: null,
             previewUrl: null,
+            originalUrl: '',
             takenAt: '2024-07-12T14:03:22',
           },
         ],
@@ -200,6 +205,7 @@ describe('directory page', () => {
       kind,
       thumbnailUrl: `/api/directories/x/files/${name}/thumbnail?v=1`,
       previewUrl: null,
+      originalUrl: '',
       takenAt: '2024-07-12T14:03:22',
     });
     stubApi({
@@ -327,6 +333,7 @@ describe('viewer', () => {
     kind: 'photo',
     thumbnailUrl: image(name, 'thumbnail'),
     previewUrl: image(name, 'preview'),
+    originalUrl: '',
     takenAt: '2024-07-12T14:03:22',
   });
   const clip: MediaFile = {
@@ -334,6 +341,7 @@ describe('viewer', () => {
     kind: 'video',
     thumbnailUrl: null,
     previewUrl: null,
+    originalUrl: '/api/directories/x/files/10.mp4/original?v=1',
     takenAt: '2024-07-12T14:03:22',
   };
   const files = [clip, photo('2.jpg'), photo('1.jpg'), photo('50% #1?.jpg')];
@@ -395,7 +403,7 @@ describe('viewer', () => {
     expect(router.state.location.pathname).toBe('/library/x');
   });
 
-  it('shows the thumbnail until the preview is there, and again if it fails', async () => {
+  it('shows only the preview, and the thumbnail if it fails', async () => {
     open('/library/x/1.jpg');
     const dialog = within(await viewer());
     const slide = dialog.getAllByRole('listitem')[0] as HTMLElement;
@@ -405,12 +413,61 @@ describe('viewer', () => {
       image('1.jpg', 'thumbnail'),
       image('1.jpg', 'preview'),
     ];
-    expect(sources()).toEqual([thumbnail, preview]);
-
-    fireEvent.load(within(slide).getByRole('img', { name: '1.jpg' }));
     expect(sources()).toEqual([preview]);
     fireEvent.error(within(slide).getByRole('img', { name: '1.jpg' }));
     expect(sources()).toEqual([thumbnail]);
+  });
+
+  describe('with a video', () => {
+    // jsdom cannot play videos.
+    const play = vi.fn(async () => {});
+    const load = vi.fn();
+    const startVideo = async () => {
+      HTMLMediaElement.prototype.play = play;
+      HTMLMediaElement.prototype.load = load;
+      open('/library/x/10.mp4');
+      const dialog = within(await viewer());
+      expect(dialog.queryByLabelText('10.mp4')).toBeNull();
+      fireEvent.click(dialog.getByRole('button', { name: 'Play' }));
+      const video = dialog.getByLabelText<HTMLVideoElement>('10.mp4');
+      expect(video.getAttribute('src')).toBe(clip.originalUrl);
+      expect(play).toHaveBeenCalled();
+      return { dialog, video };
+    };
+
+    it('stops the video when another file is shown', async () => {
+      const { dialog, video } = await startVideo();
+      load.mockClear();
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      await dialog.findByRole('img', { name: '2.jpg' });
+
+      expect(dialog.queryByLabelText('10.mp4')).toBeNull();
+      expect(video.hasAttribute('src')).toBe(false);
+      expect(load).toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(await dialog.findByRole('button', { name: 'Play' })).toBeTruthy();
+    });
+
+    it.each([
+      ['cannot be played', 'error'],
+      ['has only sound', 'loadedMetadata'],
+    ] as const)('says so when the video %s', async (_, event) => {
+      const { dialog, video } = await startVideo();
+      fireEvent[event](video); // its width is 0
+
+      expect(
+        dialog.getByText('This browser cannot play this video'),
+      ).toBeTruthy();
+      fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+      await dialog.findByRole('img', { name: '50% #1?.jpg' });
+    });
+
+    it('keeps playing a video that has a picture', async () => {
+      const { dialog, video } = await startVideo();
+      Object.defineProperty(video, 'videoWidth', { value: 1920 });
+      fireEvent.loadedMetadata(video);
+      expect(dialog.getByLabelText('10.mp4')).toBe(video);
+    });
   });
 
   it('says when the file is not available', async () => {

@@ -33,6 +33,7 @@ class MediaFile(ApiModel):
     # None: no up-to-date image
     thumbnail_url: str | None
     preview_url: str | None
+    original_url: str
     # The camera's local time, without a zone, or else a time in UTC, with Z.
     taken_at: str
 
@@ -126,6 +127,29 @@ def get_preview(
     return _image(preview_path(directory_id, name), "Preview not found")
 
 
+@router.get(
+    "/api/directories/{directoryId}/files/{name}/original",
+    response_class=FileResponse,
+    responses={
+        200: {"content": {"application/octet-stream": {}}},
+        206: {"description": "The requested part of the file"},
+        404: {"model": ApiError},
+        "4XX": {"model": ApiError},
+    },
+)
+def get_original(
+    directory_id: Annotated[str, Path(alias="directoryId")], name: str
+) -> FileResponse:
+    """The file as it is on the drive, or the part named in the Range header."""
+    try:
+        path = library.resolve_file(directory_id, name)
+    except (library.NotFound, library.DriveUnavailable) as error:
+        # The cause can contain a path, so it goes only to the log.
+        logger.warning("Cannot open file %r: %s", name, error)
+        raise HTTPException(404, "File not found") from error
+    return FileResponse(path, headers={"Cache-Control": "private"})
+
+
 def _image(path: FilePath, not_found: str) -> FileResponse:
     if not path.is_file():
         raise HTTPException(404, not_found, headers={"Cache-Control": "no-store"})
@@ -143,12 +167,9 @@ def _media_file(
     return MediaFile(
         name=file.name,
         kind=file.kind,
-        thumbnail_url=_image_url(directory_id, file, "thumbnail")
-        if processed
-        else None,
-        preview_url=_image_url(directory_id, file, "preview")
-        if processed and file.kind is library.MediaKind.PHOTO
-        else None,
+        thumbnail_url=_file_url(directory_id, file, "thumbnail") if processed else None,
+        preview_url=_file_url(directory_id, file, "preview") if processed else None,
+        original_url=_file_url(directory_id, file, "original"),
         taken_at=(processed and processed.taken_at) or _file_date(file),
     )
 
@@ -158,13 +179,17 @@ def _file_date(file: library.MediaFile) -> str:
     return date.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _image_url(
-    directory_id: str, file: library.MediaFile, image: Literal["thumbnail", "preview"]
+def _file_url(
+    directory_id: str,
+    file: library.MediaFile,
+    variant: Literal["thumbnail", "preview", "original"],
 ) -> str:
-    """The address of get_thumbnail or get_preview; v only tells versions of the
-    photo apart."""
+    """The address of get_thumbnail, get_preview or get_original; v only changes
+    when the file does."""
     name = quote(file.name, safe="")
-    return f"/api/directories/{directory_id}/files/{name}/{image}?v={file.modified_ns}"
+    return (
+        f"/api/directories/{directory_id}/files/{name}/{variant}?v={file.modified_ns}"
+    )
 
 
 def _links(directories: list[library.DirectoryLink]) -> list[DirectoryLink]:

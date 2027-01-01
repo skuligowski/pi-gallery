@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { MediaFile } from '../../api/client';
 import { MediaTile } from '../MediaTile/MediaTile';
+import { VideoPlayer } from './VideoPlayer';
 import styles from './Viewer.module.less';
 
 interface Props {
@@ -94,8 +95,23 @@ export function Viewer({
             }
           >
             {files.map((file, slide) => (
-              <li key={file.name} aria-hidden={slide !== index}>
-                {Math.abs(slide - index) <= 1 && <Slide file={file} />}
+              <li
+                key={file.name}
+                aria-hidden={slide !== index}
+                inert={slide !== index}
+              >
+                {Math.abs(slide - index) <= 1 && (
+                  <>
+                    <Slide file={file} />
+                    {file.kind === 'video' && (
+                      // The key stops the video when another file is shown.
+                      <VideoPlayer
+                        key={file.name === name ? 'shown' : 'hidden'}
+                        file={file}
+                      />
+                    )}
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -142,17 +158,13 @@ function Slide({ file }: { file: MediaFile }): React.JSX.Element {
     );
   }
   return (
-    <>
-      {state === 'loading' && file.thumbnailUrl && (
-        <img className={styles.photo} src={file.thumbnailUrl} alt="" />
-      )}
-      <img
-        className={`${styles.photo} ${state === 'loading' ? styles.loading : ''}`}
-        src={file.previewUrl}
-        alt={file.name}
-        onLoad={() => setState('ready')}
-        onError={() => setState('failed')}
-      />
-    </>
+    // Not the thumbnail meanwhile: it is square, so the picture would change shape.
+    <img
+      className={`${styles.photo} ${state === 'loading' ? styles.loading : ''}`}
+      src={file.previewUrl}
+      alt={file.name}
+      onLoad={() => setState('ready')}
+      onError={() => setState('failed')}
+    />
   );
 }
