@@ -2,7 +2,7 @@
 
 A small family photo gallery for a Raspberry Pi. The [vision](vision.md) describes the product; [features](features.md) lists implemented behavior and links to proposals for new work.
 
-**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes thumbnails of photos and videos and previews of photos, and saves their details. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
+**Built today:** Web skeleton, access-check hook, health endpoint, UI serving, Docker image, Web startup command, SQLite storage, browsing with a full-screen viewer, the task queue and an Indexer that scans the drives for media files, makes their thumbnails and previews and saves their details. **Target described below:** independent Web and Indexer, with SQLite and media indexing. Web runs directly; [ADR-0002](adr/0002-web-and-indexer.md) is the decision draft for review.
 
 ## How it runs
 
@@ -99,7 +99,11 @@ The subprocess also reads the photo's details and prints them as JSON; the Index
 
 Flush both files and their directory entries before recording them in `media_files`, where `processed` means that both are ready and the details are saved. Record them only when the photo still has the size and modification time saved by the scan. A crash before that leaves the photo unprocessed, so the next scan queues it again. A scan that finds a changed photo removes its old details.
 
-One `video` task makes the thumbnail of a video from its frame at 1 second, or the first frame when it is shorter. It works like the `photo` task: a media subprocess reads the video with PyAV, on one thread and without network access, and the Indexer saves the thumbnail and the date. Videos have no preview and no `details`. Their `taken_at` is the phone's clock when an iPhone recorded it, or else the UTC time in the file, ending with `Z`.
+One `video` task makes the thumbnail and preview of a video from its frame at 1 second, or the first frame when it is shorter. It works like the `photo` task: a media subprocess reads the video with PyAV, on one thread and without network access, and the Indexer saves the images and the date. Videos have no `details`. Their `taken_at` is the phone's clock when an iPhone recorded it, or else the UTC time in the file, ending with `Z`.
+
+### Originals
+
+`originalUrl` is the address of the unchanged file on the drive. It works before indexing and sends any part the browser asks for, which starting and seeking a video needs. The viewer plays videos from it with the browser's own player, only after a tap. Nothing is converted, so the browser decides what it can play. Originals contain everything the camera saved, including the location.
 
 ### Upgrades
 
@@ -136,6 +140,6 @@ The most important integration checks are concurrent claims, selected retry, exp
 
 ## Not decided yet
 
-Choose details when their feature needs them: login/session design, video seeking, UI component library/grid rendering, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
+Choose details when their feature needs them: login/session design, UI component library/grid rendering, processing deadlines, polling interval and resource limits. See the [vision's open questions](vision.md#open-questions).
 
 The restart policy is decided: queued work continues, interrupted work fails and needs manual retry. The owner-controlled vision still needs this wording updated. See [features](features.md) for upcoming work and proposals.

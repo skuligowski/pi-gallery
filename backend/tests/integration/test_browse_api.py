@@ -65,6 +65,7 @@ def test_a_nested_directory_is_reached_from_the_drives(
     }
     beach = open_directory(client, "Sample", "2024", "07 Summer", "Beach")
     directory = get(client, directory_id)
+    files = f"/api/directories/{directory_id}/files"
     directory["files"].sort(key=lambda file: file["name"])
     assert directory == {
         "name": "07 Summer",
@@ -79,6 +80,7 @@ def test_a_nested_directory_is_reached_from_the_drives(
                 "kind": "photo",
                 "thumbnailUrl": None,
                 "previewUrl": None,
+                "originalUrl": f"{files}/IMG_1.jpg/original?v=1720785802000000000",
                 "takenAt": "2024-07-12T12:03:22Z",
             },
             {
@@ -86,6 +88,7 @@ def test_a_nested_directory_is_reached_from_the_drives(
                 "kind": "video",
                 "thumbnailUrl": None,
                 "previewUrl": None,
+                "originalUrl": f"{files}/clip.mp4/original?v=1720785802000000000",
                 "takenAt": "2024-07-12T12:03:22Z",
             },
         ],
@@ -167,3 +170,37 @@ def test_directories_that_cannot_be_opened_give_the_same_404(
     finally:
         (drive / "unreadable").chmod(0o755)
     assert "Permission denied" in caplog.text  # the cause is only in the log
+
+
+def test_an_original_is_sent_whole_or_in_parts(client: TestClient, drive: Path) -> None:
+    originals = {"clip.MOV": "video/quicktime", "IMG 1 & #2?.jpg": "image/jpeg"}
+    for name in originals:
+        (drive / name).write_bytes(b"0123456789" * 20)
+    files = get(client, open_directory(client, "Sample"))["files"]
+
+    assert len(files) == 2
+    for file in files:
+        whole = client.get(file["originalUrl"])
+        assert (whole.status_code, whole.content) == (200, b"0123456789" * 20)
+        assert whole.headers["content-type"] == originals[file["name"]]
+        part = client.get(file["originalUrl"], headers={"Range": "bytes=195-"})
+        assert (part.status_code, part.content) == (206, b"56789")
+        assert part.headers["content-range"] == "bytes 195-199/200"
+
+
+def test_only_listed_files_have_an_original(client: TestClient, drive: Path) -> None:
+    for name in ["a.mp4", ".hidden.mp4", "notes.txt"]:
+        (drive / name).write_bytes(b"data")
+    (drive / "link.mp4").symlink_to(drive / "a.mp4")
+    root = open_directory(client, "Sample")
+
+    for path in [
+        *[f"{root}/files/{name}" for name in [".hidden.mp4", "notes.txt", "link.mp4"]],
+        f"{root}/files/unknown.mp4",
+        "unknown/files/a.mp4",
+    ]:
+        response = client.get(f"/api/directories/{path}/original")
+        assert (response.status_code, response.json()) == (
+            404,
+            {"detail": "File not found"},
+        ), path

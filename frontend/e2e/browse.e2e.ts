@@ -188,3 +188,37 @@ test('a photo opens as its uncropped preview', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page).toHaveTitle('07 Summer');
 });
+
+test('a user plays a video, which loads only after the tap', async ({
+  page,
+}) => {
+  const originals: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/original')) {
+      originals.push(request.url());
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Sample Photos' }).click();
+  await page.getByRole('link', { name: '2024' }).click();
+  await page.getByRole('link', { name: '07 Summer' }).click();
+  await page.getByRole('link', { name: 'waves.mp4' }).click();
+  const viewer = page.getByRole('dialog');
+  const preview = viewer.getByRole('img', { name: 'waves.mp4' });
+  await expect(preview).toHaveJSProperty('naturalWidth', 640);
+  expect(originals).toEqual([]);
+
+  await viewer.getByRole('button', { name: 'Play' }).click();
+  const video = viewer.locator('video');
+  await expect(video).toHaveJSProperty('videoWidth', 640);
+  await expect
+    .poll(() =>
+      page.evaluate<number>("document.querySelector('video').currentTime"),
+    )
+    .toBeGreaterThan(0.2);
+  expect(originals).not.toEqual([]);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.getByRole('img', { name: 'beach.jpg' })).toBeVisible();
+  await expect(video).toHaveCount(0);
+});

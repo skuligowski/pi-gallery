@@ -1,7 +1,7 @@
-"""Makes the thumbnail of one video and prints its date as JSON. Runs in its own
-process, so a bad video cannot harm the Indexer.
+"""Makes the thumbnail and preview of one video and prints its date as JSON. Runs in
+its own process, so a bad video cannot harm the Indexer.
 
-python -m indexer.process_video VIDEO THUMBNAIL
+python -m indexer.process_video VIDEO THUMBNAIL PREVIEW
 """
 
 import json
@@ -13,10 +13,11 @@ from av.container import InputContainer
 from PIL import Image, ImageOps
 
 THUMBNAIL_SIZE = 400
+PREVIEW_SIZE = 1600
 SECOND = 1_000_000  # in the time unit of a video file
 
 
-def process_video(video: str, thumbnail: str) -> None:
+def process_video(video: str, thumbnail: str, preview: str) -> None:
     # A video file can name other files or addresses to read; allow no network.
     with av.open(video, options={"protocol_whitelist": "file"}) as container:
         taken_at = _date(container.metadata)
@@ -27,6 +28,9 @@ def process_video(video: str, thumbnail: str) -> None:
         picture, (THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.Resampling.LANCZOS
     )
     square.save(thumbnail, "WEBP", quality=75)
+    # Unlike fit, this never enlarges a small video.
+    picture.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE), Image.Resampling.LANCZOS)
+    picture.save(preview, "WEBP", quality=75)
     print(json.dumps({"taken_at": taken_at}))
 
 

@@ -14,7 +14,7 @@ import indexer.main
 import indexer.media_work
 from app.main import create_app
 from db import connect
-from media import thumbnail_path
+from media import preview_path, thumbnail_path
 
 RED, BLUE = (220, 20, 20), (20, 20, 220)
 FILE_DATE = "2023-01-02T03:04:05Z"
@@ -98,13 +98,18 @@ def thumbnail(client: TestClient, name: str) -> Path:
     return thumbnail_path(root, name)
 
 
+def preview(client: TestClient, name: str) -> Path:
+    root = client.get("/api/drives").json()[0]["directoryId"]
+    return preview_path(root, name)
+
+
 def is_close(pixel: object, colour: tuple[int, int, int]) -> bool:
     assert isinstance(pixel, tuple)
     return all(abs(a - b) < 12 for a, b in zip(pixel, colour, strict=True))
 
 
 @pytest.mark.parametrize("codec", ["libx264", "libx265"])
-def test_a_video_gets_a_square_thumbnail_and_no_preview(
+def test_a_video_gets_a_square_thumbnail_and_an_uncropped_preview(
     client: TestClient, drive: Path, codec: str
 ) -> None:
     location = {"com.apple.quicktime.location.ISO6709": "+43.5081+016.4402/"}
@@ -113,13 +118,19 @@ def test_a_video_gets_a_square_thumbnail_and_no_preview(
     assert index() == 0
 
     file = listed(client)["a.MOV"]
-    assert file["previewUrl"] is None
-    assert client.get(file["thumbnailUrl"]).status_code == 200
+    for url in [file["thumbnailUrl"], file["previewUrl"]]:
+        assert client.get(url).status_code == 200
     with Image.open(thumbnail(client, "a.MOV")) as image:
         assert (image.format, image.size) == ("WEBP", (400, 400))
         assert is_close(image.convert("RGB").getpixel((20, 200)), RED)
         assert is_close(image.convert("RGB").getpixel((380, 200)), BLUE)
-    assert b"43.5081" not in thumbnail(client, "a.MOV").read_bytes()
+    with Image.open(preview(client, "a.MOV")) as image:
+        # Not enlarged.
+        assert (image.format, image.size) == ("WEBP", (640, 360))
+        assert is_close(image.convert("RGB").getpixel((20, 180)), RED)
+        assert is_close(image.convert("RGB").getpixel((620, 180)), BLUE)
+    for picture in [thumbnail(client, "a.MOV"), preview(client, "a.MOV")]:
+        assert b"43.5081" not in picture.read_bytes()
     assert (video.read_bytes(), video.stat().st_mtime_ns) == before
 
 
@@ -132,6 +143,9 @@ def test_rotated_and_very_short_videos_get_an_upright_thumbnail(
     with Image.open(thumbnail(client, "up.mp4")) as image:
         assert is_close(image.convert("RGB").getpixel((200, 20)), RED)
         assert is_close(image.convert("RGB").getpixel((200, 380)), BLUE)
+    with Image.open(preview(client, "up.mp4")) as image:
+        assert image.size == (360, 640)
+        assert is_close(image.convert("RGB").getpixel((180, 20)), RED)
 
 
 def test_the_date_inside_a_video_is_used_when_it_makes_sense(

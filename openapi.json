@@ -125,6 +125,10 @@
             "title": "Name",
             "type": "string"
           },
+          "originalUrl": {
+            "title": "Originalurl",
+            "type": "string"
+          },
           "previewUrl": {
             "anyOf": [
               {
@@ -157,6 +161,7 @@
           "kind",
           "thumbnailUrl",
           "previewUrl",
+          "originalUrl",
           "takenAt"
         ],
         "title": "MediaFile",
@@ -225,6 +230,64 @@
           }
         },
         "summary": "Get Directory"
+      }
+    },
+    "/api/directories/{directoryId}/files/{name}/original": {
+      "get": {
+        "description": "The file as it is on the drive, or the part named in the Range header.",
+        "operationId": "get_original_api_directories__directoryId__files__name__original_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "title": "Directoryid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "206": {
+            "description": "The requested part of the file"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Original"
       }
     },
     "/api/directories/{directoryId}/files/{name}/preview": {
