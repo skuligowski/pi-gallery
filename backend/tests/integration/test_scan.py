@@ -198,18 +198,18 @@ def test_a_scan_can_take_longer_than_one_time_limit(
         write(drive / str(number) / "a.jpg")
 
     def slow(directory_id: str) -> Directory:
-        time.sleep(0.25)
+        time.sleep(0.4)
         return list_directory(directory_id)
 
     monkeypatch.setattr(indexer.scan_task, "list_directory", slow)
-    monkeypatch.setattr(indexer.scan_task, "HOLD_SECONDS", 1)
+    monkeypatch.setattr(indexer.scan_task, "HOLD_SECONDS", 2)
     initialize()
     add("scan", "sample")
-    task = take(["scan"], 1)
+    task = take(["scan"], 2)
     assert task is not None
     started = time.monotonic()
     indexer.scan_task.scan_drive(task)
-    assert time.monotonic() - started > 1
+    assert time.monotonic() - started > 2
     assert len(saved()) == 5
     finish(task)
 
